@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.keystore
+*.jks
+keystore.properties
+.env
+.env.*
+app-release-signed.apk
+app-release-unsigned.apk
+twa/
