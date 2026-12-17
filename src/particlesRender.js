@@ -258,11 +258,8 @@ export class ParticlesRenderer {
       vertexShader: PARTICLE_VERTEX_SHADER,
       fragmentShader: PARTICLE_FRAGMENT_SHADER,
       transparent: true,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      blending: THREE.NormalBlending,
+      premultipliedAlpha: true,
       depthWrite: false,
       depthTest: true,
     });

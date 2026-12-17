@@ -123,11 +123,8 @@ export class EnvironmentManager {
       fragmentShader: ENV_FRAGMENT,
       side: THREE.BackSide,
       transparent: true,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      blending: THREE.NormalBlending,
+      premultipliedAlpha: true,
       depthWrite: false,
       depthTest: true,
     });

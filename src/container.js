@@ -129,11 +129,8 @@ export class ParticleContainer {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      blending: THREE.NormalBlending,
+      premultipliedAlpha: true,
     });
     this.boxMesh = new THREE.Mesh(boxGeo, this.boxMat);
     this.boxMesh.scale.setScalar(this.size);

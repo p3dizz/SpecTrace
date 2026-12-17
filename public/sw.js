@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spectrace-cache-v2';
+const CACHE_NAME = 'spectrace-cache-v3';
 const CORE_URLS = [
   './',
   './index.html',

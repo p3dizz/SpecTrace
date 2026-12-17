@@ -99,9 +99,11 @@ function handleAutoDowngrade() {
   }
 }
 
+const getActiveCam = () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
+
 const menuActions = {
   playClick: (pitch) => audio.playClick(settings, pitch),
-  recenterContainer: () => container.recenter(camera),
+  recenterContainer: () => container.recenter(getActiveCam()),
   getAudioTrackInfo: () => (audio.usingCustomTrack ? audio.customTrackName : 'Процедурный Synthwave'),
   isCustomTrack: () => audio.usingCustomTrack,
   useProceduralMusic: () => {
@@ -114,7 +116,7 @@ const menuActions = {
     resetSettings(settings);
     lastShapeKey = '';
     applyCurrentShape();
-    container.recenter(camera);
+    container.recenter(getActiveCam());
     sim.resetToCube();
   },
 };
@@ -125,7 +127,7 @@ function performDemoReset() {
   saveSettings(settings);
   lastShapeKey = '';
   applyCurrentShape();
-  container.recenter(camera);
+  container.recenter(getActiveCam());
   sim.resetToCube();
   menu.close();
 }
@@ -232,6 +234,11 @@ async function startXrSession() {
 
     await renderer.xr.setSession(session);
     hands.onInputSourcesChange(session);
+
+    // If headset opened an opaque session (no passthrough), show Astral Cosmos instead of a black void
+    if (session.environmentBlendMode === 'opaque' && settings.environmentIndex === 0) {
+      settings.environmentIndex = 1;
+    }
   } catch (err) {
     xrStatusEl.textContent = `Не удалось запустить WebXR: ${err?.message || err}`;
     xrStatusEl.classList.add('error');
@@ -266,14 +273,14 @@ renderer.setAnimationLoop((time, frame) => {
 
   const xrFrame = frame || renderer.xr.getFrame();
   const refSpace = renderer.xr.isPresenting ? renderer.xr.getReferenceSpace() : null;
+  const activeCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
 
   // Recenter container on first active XR frame once headset local-floor pose is populated
   if (renderer.xr.isPresenting && xrFrame && !didInitialXrRecenter) {
     xrFrameWaitCount++;
-    const xrCam = renderer.xr.getCamera();
-    if ((xrCam && xrCam.position.y > 0.2) || xrFrameWaitCount > 15) {
+    if ((activeCam && activeCam.position.y > 0.2) || xrFrameWaitCount > 15) {
       didInitialXrRecenter = true;
-      container.recenter(xrCam || camera);
+      container.recenter(activeCam);
       hands.onInputSourcesChange(currentSession);
     }
   }
@@ -285,8 +292,8 @@ renderer.setAnimationLoop((time, frame) => {
     }
   }
 
-  hands.update(xrFrame, refSpace, dt, camera, settings);
-  const menuInteracting = menu.update(dt, hands, camera, settings, menuActions, timeSec);
+  hands.update(xrFrame, refSpace, dt, activeCam, settings);
+  const menuInteracting = menu.update(dt, hands, activeCam, settings, menuActions, timeSec);
 
   // Swipe left/right cycles shapes (0 = free mode at start of list)
   const swipeDir = hands.hands.right.swipeDir || hands.hands.left.swipeDir;
@@ -315,7 +322,7 @@ renderer.setAnimationLoop((time, frame) => {
   shapes.prewarmStep(settings.shapeContourOnly, settings.shapeIs3D);
 
   const paletteState = palettes.update(dt, settings);
-  environments.update(dt, camera, settings, timeSec);
+  environments.update(dt, activeCam, settings, timeSec);
   audio.update(dt, settings, hands);
   container.update(dt, hands, settings, timeSec, menuInteracting);
 
@@ -329,10 +336,10 @@ renderer.setAnimationLoop((time, frame) => {
     saveSettings(settings);
     menu.dirty = true;
   });
-  particlesRender.update(settings, camera, container, renderer, audioData, timeSec, paletteState);
-  onboarding.update(dt, camera, hands, menu.isOpen, timeSec);
+  particlesRender.update(settings, activeCam, container, renderer, audioData, timeSec, paletteState);
+  onboarding.update(dt, activeCam, hands, menu.isOpen, timeSec);
   demoMode.update(dt, hands, settings, performDemoReset);
-  perf.update(dt, camera, settings, handleAutoDowngrade);
+  perf.update(dt, activeCam, settings, handleAutoDowngrade);
 
   hud2dAccum += dt;
   if (hud2dAccum >= 0.25) {

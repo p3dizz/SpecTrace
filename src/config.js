@@ -38,7 +38,7 @@ export const SIM_CONFIG = {
 export const XR_CONFIG = {
   sessionMode: 'immersive-ar',
   requiredFeatures: ['local-floor'],
-  optionalFeatures: ['hand-tracking'],
+  optionalFeatures: ['hand-tracking', 'layers'],
   framebufferScaleFactor: 1.0,
   foveation: 1.0,
   targetFrameRateQuest3: 90,
