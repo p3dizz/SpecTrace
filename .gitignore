@@ -8,3 +8,4 @@ keystore.properties
 app-release-signed.apk
 app-release-unsigned.apk
 twa/
+*.zip

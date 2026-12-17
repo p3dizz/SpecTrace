@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.3.0';
-export const STORAGE_KEY = 'spectrace_settings_v3';
+export const APP_VERSION = '1.5.0';
+export const STORAGE_KEY = 'spectrace_settings_v4';
 export const ONBOARDING_STORAGE_KEY = 'spectrace_onboarding_done_v1';
 
 // 112 * 98 = 10976 (Quest 3 / 90 Hz)
@@ -127,19 +127,19 @@ export const DEFAULT_SETTINGS = {
   colorModeIndex: 5, // Spectrum: rich multi-color shimmer out of the box
   paletteIndex: 2,   // Аврора
   colorDriftEnabled: true,
-  colorDriftSpeed: 0.45,
+  colorDriftSpeed: 0.6,
   autoCyclePalettes: false,
   autoCycleInterval: 12,
   hueShift: 0.0,
-  saturation: 1.15,
-  brightness: 1.05,
-  glowIntensity: 1.0,
-  particleSize: 0.9,
+  saturation: 1.2,
+  brightness: 1.2,
+  glowIntensity: 1.15,
+  particleSize: 1.15,
   spriteShape: 0, // 0 soft circle, 1 crisp circle, 2 star, 3 square
   trailsEnabled: false,
 
   // Space & Container
-  containerStyle: 2, // 0 Forcefield, 1 Invisible, 2 Thin Corner Frame (default clean), 3 Soft Glow
+  containerStyle: 1, // 1 Invisible (pure Spectrance floating cube, no blue box!)
   containerSize: 0.52,
   containerLocked: false,
   snowglobeInertia: 1.0,

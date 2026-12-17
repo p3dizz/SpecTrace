@@ -394,7 +394,7 @@ renderer.setAnimationLoop((time, frame) => {
     hud2dAccum += dt;
     if (hud2dAccum >= 0.25) {
       hud2dAccum = 0;
-      hud2d.textContent = `v1.4 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
+      hud2d.textContent = `v1.5 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
     }
 
     renderer.render(scene, camera);

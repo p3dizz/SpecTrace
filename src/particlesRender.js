@@ -106,9 +106,9 @@ void main() {
 
   float audioSize = 1.0 + uAudioReactivity * uAudioTreble * 0.35;
   float trailScale = aTrailIdx < 0.5 ? 1.0 : mix(0.8, 0.45, aTrailIdx / 3.0);
-  float baseWorldSize = 0.0085 * uParticleSize * audioSize * trailScale;
+  float baseWorldSize = 0.011 * uParticleSize * audioSize * trailScale;
   float dist = max(0.14, -mvPosition.z);
-  gl_PointSize = clamp((baseWorldSize * uPixelHeight) / dist, 2.0, 22.0);
+  gl_PointSize = clamp((baseWorldSize * uPixelHeight) / dist, 2.5, 28.0);
 }
 `;
 
