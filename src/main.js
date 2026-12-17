@@ -120,14 +120,27 @@ const menuActions = {
   },
   restartOnboarding: () => onboarding.restart(),
   resetParticles: () => sim.resetToCube(),
+  applyParticleTier: () => applyTierFromSettings(),
   resetAllSettings: () => {
     resetSettings(settings);
     lastShapeKey = '';
     applyCurrentShape();
+    applyTierFromSettings();
     container.recenter(getActiveCam());
     sim.resetToCube();
   },
 };
+
+function applyTierFromSettings() {
+  let targetTier = settings.particleTier;
+  if (targetTier === 'auto') {
+    targetTier = perf.targetHz < 85 ? 'medium' : 'high';
+  }
+  if (!PARTICLE_TIERS[targetTier]) targetTier = 'high';
+  perf.setTier(targetTier);
+  sim.setActiveCount(PARTICLE_TIERS[targetTier].count);
+}
+applyTierFromSettings();
 
 function performDemoReset() {
   resetSettings(settings);
@@ -222,12 +235,14 @@ async function startXrSession() {
         // Ignore if browser locks frame rate
       }
       perf.setTargetHz(maxHz);
-      if (maxHz < 85) {
-        perf.setTier('medium');
-        sim.setActiveCount(PARTICLE_TIERS.medium.count);
-      } else {
-        perf.setTier('high');
-        sim.setActiveCount(PARTICLE_TIERS.high.count);
+      if (settings.particleTier === 'auto') {
+        if (maxHz < 85) {
+          perf.setTier('medium');
+          sim.setActiveCount(PARTICLE_TIERS.medium.count);
+        } else {
+          perf.setTier('high');
+          sim.setActiveCount(PARTICLE_TIERS.high.count);
+        }
       }
     }
 
@@ -360,7 +375,7 @@ renderer.setAnimationLoop((time, frame) => {
     hud2dAccum += dt;
     if (hud2dAccum >= 0.25) {
       hud2dAccum = 0;
-      hud2d.textContent = `v1.2 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
+      hud2d.textContent = `v1.3 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
     }
 
     renderer.render(scene, camera);

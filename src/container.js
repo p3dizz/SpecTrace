@@ -190,7 +190,7 @@ export class ParticleContainer {
     const left = hands.hands.left;
     const right = hands.hands.right;
 
-    if (!menuBlocksInteraction) {
+    if (!menuBlocksInteraction && !settings.containerLocked) {
       const leftPinch = left.tracked && left.isPinching;
       const rightPinch = right.tracked && right.isPinching;
 

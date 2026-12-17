@@ -29,6 +29,7 @@ export class WristMenu {
     this.isOpen = false;
     this.activeTab = 0;
     this.shapePage = 0;
+    this.shapeSubView = 'grid'; // 'grid' | 'options'
     this.palettePage = 0;
     this.colorSubView = 'modes'; // 'modes' | 'palettes' | 'sliders'
     this.physicsPage = 0;
@@ -511,127 +512,162 @@ export class WristMenu {
         });
         this._addSlider('pal_int', bodyX + 670, navY - 6, 290, 58, 'Интервал', 'autoCycleInterval', settings, 4, 30, (v) => `${Math.round(v)} с`);
       } else {
-        // Color sliders + sprite shape + trails
+        // Color sliders + per-particle drift + sprite shape + trails
         const sw = 460;
-        this._addSlider('c_hue', bodyX, cy, sw, 60, 'Сдвиг оттенка', 'hueShift', settings, 0, 1, (v) => `${Math.round(v * 360)}°`);
-        this._addSlider('c_sat', bodyX + 500, cy, sw, 60, 'Насыщенность', 'saturation', settings, 0, 1.8, (v) => `${Math.round(v * 100)}%`);
-        this._addSlider('c_bri', bodyX, cy + 78, sw, 60, 'Яркость', 'brightness', settings, 0.3, 1.8, (v) => `${Math.round(v * 100)}%`);
-        this._addSlider('c_glow', bodyX + 500, cy + 78, sw, 60, 'Свечение', 'glowIntensity', settings, 0.2, 2.0, (v) => `${Math.round(v * 100)}%`);
-        this._addSlider('c_size', bodyX, cy + 156, sw, 60, 'Размер частиц', 'particleSize', settings, 0.4, 2.2, (v) => `${v.toFixed(2)}x`);
-        this._addButton('c_trails', bodyX + 500, cy + 166, sw, 54, `Шлейфы: ${settings.trailsEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.trailsEnabled, () => {
+        this._addSlider('c_hue', bodyX, cy, sw, 58, 'Сдвиг оттенка', 'hueShift', settings, 0, 1, (v) => `${Math.round(v * 360)}°`);
+        this._addSlider('c_sat', bodyX + 500, cy, sw, 58, 'Насыщенность', 'saturation', settings, 0, 1.8, (v) => `${Math.round(v * 100)}%`);
+        this._addSlider('c_bri', bodyX, cy + 72, sw, 58, 'Яркость', 'brightness', settings, 0.3, 1.8, (v) => `${Math.round(v * 100)}%`);
+        this._addSlider('c_glow', bodyX + 500, cy + 72, sw, 58, 'Свечение', 'glowIntensity', settings, 0.2, 2.0, (v) => `${Math.round(v * 100)}%`);
+        this._addSlider('c_size', bodyX, cy + 144, sw, 58, 'Размер частиц', 'particleSize', settings, 0.4, 2.2, (v) => `${v.toFixed(2)}x`);
+        this._addButton('c_trails', bodyX + 500, cy + 150, sw, 52, `Шлейфы: ${settings.trailsEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.trailsEnabled, () => {
           settings.trailsEnabled = !settings.trailsEnabled;
         });
+
+        this._addButton('c_drift_tog', bodyX, cy + 222, sw, 54, `Перелив каждого шарика: ${settings.colorDriftEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.colorDriftEnabled, () => {
+          settings.colorDriftEnabled = !settings.colorDriftEnabled;
+        });
+        this._addSlider('c_drift_spd', bodyX + 500, cy + 216, sw, 58, 'Скорость перелива шариков', 'colorDriftSpeed', settings, 0.05, 2.0, (v) => `${v.toFixed(2)}x`);
 
         ctx.fillStyle = '#9db0d8';
         ctx.font = '600 18px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('Форма спрайта:', bodyX, cy + 258);
+        ctx.fillText('Форма спрайта:', bodyX, cy + 312);
         SPRITE_SHAPES.forEach((spName, idx) => {
-          this._addButton(`sp_${idx}`, bodyX + idx * 244, cy + 276, 232, 58, spName, settings.spriteShape === idx, () => {
+          this._addButton(`sp_${idx}`, bodyX + idx * 244, cy + 328, 232, 56, spName, settings.spriteShape === idx, () => {
             settings.spriteShape = idx;
           });
         });
       }
     } else if (this.activeTab === 1) {
-      // ФИЗИКА
-      this._addButton('ph_p0', bodyX, bodyY, 474, 46, 'Основные силы и Кулак', this.physicsPage === 0, () => { this.physicsPage = 0; });
-      this._addButton('ph_p1', bodyX + 494, bodyY, 474, 46, 'Следование, Гравитация и Sculpt', this.physicsPage === 1, () => { this.physicsPage = 1; });
+      // ФИЗИКА (3 sub-tabs)
+      this._addButton('ph_p0', bodyX, bodyY, 314, 46, 'Основные и Шар', this.physicsPage === 0, () => { this.physicsPage = 0; });
+      this._addButton('ph_p1', bodyX + 327, bodyY, 314, 46, 'Кулак и Взрыв', this.physicsPage === 1, () => { this.physicsPage = 1; });
+      this._addButton('ph_p2', bodyX + 654, bodyY, 314, 46, 'Следование и Sculpt', this.physicsPage === 2, () => { this.physicsPage = 2; });
 
       const py = bodyY + 66;
       const sw = 460;
       if (this.physicsPage === 0) {
         this._addSlider('p_coh', bodyX, py, sw, 62, 'Сцепление частиц', 'cohesion', settings, 0, 1.3);
         this._addSlider('p_amb', bodyX + 500, py, sw, 62, 'Фоновое движение (Ambient)', 'ambient', settings, 0, 1.2);
-        this._addSlider('p_fsens', bodyX, py + 90, sw, 62, 'Чувствительность кулака', 'fistSensitivity', settings, 0.1, 1.0);
-        this._addSlider('p_fpull', bodyX + 500, py + 90, sw, 62, 'Сила притяжения кулака', 'fistPullForce', settings, 0.2, 2.2);
-        this._addSlider('p_burst', bodyX, py + 180, sw, 62, 'Сила разброса', 'burstForce', settings, 0.2, 2.2);
-        this._addSlider('p_hrad', bodyX + 500, py + 180, sw, 62, 'Радиус влияния руки', 'handRadius', settings, 0.12, 0.48, (v) => `${v.toFixed(2)} м`);
+        this._addSlider('p_damp', bodyX, py + 88, sw, 62, 'Вязкость / Демпфирование', 'damping', settings, 0, 1.0);
+        this._addSlider('p_ovol', bodyX + 500, py + 88, sw, 62, 'Объём шара в ладони', 'orbVolume', settings, 0.03, 0.14, (v) => `${(v * 100).toFixed(1)} см`);
+        this._addSlider('p_swirl', bodyX, py + 176, sw, 62, 'Закрутка внутри шара', 'orbSwirl', settings, 0, 1.5);
+        this._addButton('p_sculpt', bodyX + 500, py + 184, sw, 56, `Sculpt Mode (пластилин): ${settings.sculptMode ? 'ВКЛ' : 'ВЫКЛ'}`, settings.sculptMode, () => {
+          settings.sculptMode = !settings.sculptMode;
+        });
+      } else if (this.physicsPage === 1) {
+        this._addSlider('p_fsens', bodyX, py, sw, 62, 'Чувствительность кулака', 'fistSensitivity', settings, 0.1, 1.0);
+        this._addSlider('p_fpull', bodyX + 500, py, sw, 62, 'Сила притяжения кулака', 'fistPullForce', settings, 0.2, 2.2);
+        this._addSlider('p_burst', bodyX, py + 96, sw, 62, 'Сила разброса при раскрытии', 'burstForce', settings, 0.2, 2.2);
+        this._addSlider('p_hrad', bodyX + 500, py + 96, sw, 62, 'Радиус влияния руки', 'handRadius', settings, 0.12, 0.48, (v) => `${v.toFixed(2)} м`);
       } else {
         this._addButton('p_follow_tog', bodyX, py, sw, 56, `Следование за рукой: ${settings.handFollowEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.handFollowEnabled, () => {
           settings.handFollowEnabled = !settings.handFollowEnabled;
         });
-        this._addButton('p_sculpt', bodyX + 500, py, sw, 56, `Sculpt Mode (пластилин): ${settings.sculptMode ? 'ВКЛ' : 'ВЫКЛ'}`, settings.sculptMode, () => {
-          settings.sculptMode = !settings.sculptMode;
-        });
-        this._addSlider('p_fstr', bodyX, py + 86, sw, 62, 'Сила следования', 'handFollowStrength', settings, 0, 1.5);
-        this._addSlider('p_frad', bodyX + 500, py + 86, sw, 62, 'Радиус следования', 'handFollowRadius', settings, 0.08, 0.42, (v) => `${v.toFixed(2)} м`);
-
-        this._addButton('p_grav_tog', bodyX, py + 184, sw, 56, `Гравитация вниз: ${settings.gravityEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.gravityEnabled, () => {
+        this._addButton('p_grav_tog', bodyX + 500, py, sw, 56, `Гравитация вниз: ${settings.gravityEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.gravityEnabled, () => {
           settings.gravityEnabled = !settings.gravityEnabled;
         });
-        this._addSlider('p_gstr', bodyX + 500, py + 178, sw, 62, 'Сила гравитации', 'gravityStrength', settings, 0.05, 1.5);
+        this._addSlider('p_fstr', bodyX, py + 86, sw, 62, 'Сила следования', 'handFollowStrength', settings, 0, 1.5);
+        this._addSlider('p_gstr', bodyX + 500, py + 86, sw, 62, 'Сила гравитации', 'gravityStrength', settings, 0.05, 1.5);
+        this._addSlider('p_frad', bodyX, py + 176, sw, 62, 'Радиус следования', 'handFollowRadius', settings, 0.08, 0.42, (v) => `${v.toFixed(2)} м`);
       }
     } else if (this.activeTab === 2) {
-      // ФИГУРЫ (6x4 grid + options)
-      const cols = 6;
-      const bw = 152;
-      const bh = 96;
-      const perPage = 18; // 6x3 + top bar or 6x4; let's do 6x4 on page 0 = 24, page 1 = remaining + options!
-      const gridPerPage = 24;
-      const start = this.shapePage * gridPerPage;
+      // ФИГУРЫ
+      this._addButton('shp_vgrid', bodyX, bodyY, 474, 44, 'Сетка фигур (25)', this.shapeSubView === 'grid', () => { this.shapeSubView = 'grid'; });
+      this._addButton('shp_vopt', bodyX + 494, bodyY, 474, 44, 'Параметры фигуры и Свайпа', this.shapeSubView === 'options', () => { this.shapeSubView = 'options'; });
 
-      for (let i = 0; i < gridPerPage && start + i < SHAPES.length; i++) {
-        const sIdx = start + i;
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const x = bodyX + col * (bw + 11);
-        const y = bodyY + row * (bh + 10);
-        const active = settings.shapeIndex === sIdx;
-        this._addButton(`shp_${sIdx}`, x, y, bw, bh, '', active, () => {
-          settings.shapeIndex = sIdx;
+      const sy = bodyY + 56;
+      if (this.shapeSubView === 'grid') {
+        const cols = 6;
+        const bw = 152;
+        const bh = 88;
+        const gridPerPage = 24;
+        const start = this.shapePage * gridPerPage;
+
+        for (let i = 0; i < gridPerPage && start + i < SHAPES.length; i++) {
+          const sIdx = start + i;
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const x = bodyX + col * (bw + 11);
+          const y = sy + row * (bh + 8);
+          const active = settings.shapeIndex === sIdx;
+          this._addButton(`shp_${sIdx}`, x, y, bw, bh, '', active, () => {
+            settings.shapeIndex = sIdx;
+          });
+          drawShapeIcon(ctx, sIdx, x + bw / 2, y + 32, 20, active ? '#ffffff' : '#6ae2ff');
+          ctx.fillStyle = '#dbe6ff';
+          ctx.font = '600 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(SHAPES[sIdx].name, x + bw / 2, y + 72);
+        }
+
+        const optY = sy + 392;
+        this._addButton('shp_pg', bodyX, optY, 130, 52, `Стр ${this.shapePage + 1}/2`, false, () => {
+          this.shapePage = (this.shapePage + 1) % 2;
         });
-        drawShapeIcon(ctx, sIdx, x + bw / 2, y + 36, 22, active ? '#ffffff' : '#6ae2ff');
-        ctx.fillStyle = '#dbe6ff';
-        ctx.font = '600 14px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(SHAPES[sIdx].name, x + bw / 2, y + 78);
+        this._addButton('shp_free', bodyX + 140, optY, 145, 52, 'Свободно', settings.shapeIndex === 0, () => {
+          settings.shapeIndex = 0;
+        });
+        this._addButton('shp_cnt', bodyX + 295, optY, 155, 52, settings.shapeContourOnly ? 'Контур' : 'Заливка', settings.shapeContourOnly, () => {
+          settings.shapeContourOnly = !settings.shapeContourOnly;
+        });
+        this._addButton('shp_3d', bodyX + 460, optY, 100, 52, settings.shapeIs3D ? '3D' : '2D', settings.shapeIs3D, () => {
+          settings.shapeIs3D = !settings.shapeIs3D;
+        });
+        this._addButton('shp_swp', bodyX + 570, optY, 185, 52, `Свайп: ${settings.swipeShapesEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.swipeShapesEnabled, () => {
+          settings.swipeShapesEnabled = !settings.swipeShapesEnabled;
+        });
+        this._addButton('shp_norea', bodyX + 765, optY, 203, 52, `Не собирать: ${settings.noReassembleAfterBurst ? 'ДА' : 'НЕТ'}`, settings.noReassembleAfterBurst, () => {
+          settings.noReassembleAfterBurst = !settings.noReassembleAfterBurst;
+        });
+      } else {
+        const sw = 460;
+        this._addSlider('shp_hold', bodyX, sy + 6, sw, 60, 'Сила удержания фигуры', 'shapeHoldStrength', settings, 0.1, 1.0);
+        this._addSlider('shp_scale', bodyX + 500, sy + 6, sw, 60, 'Размер фигуры', 'shapeScale', settings, 0.3, 1.15);
+        this._addSlider('shp_breath', bodyX, sy + 88, sw, 60, 'Дыхание фигуры', 'shapeBreath', settings, 0, 1.5);
+        this._addSlider('shp_swpspd', bodyX + 500, sy + 88, sw, 60, 'Порог скорости свайпа', 'swipeSpeedThreshold', settings, 0.5, 2.2, (v) => `${v.toFixed(2)} м/с`);
+        this._addSlider('shp_swpcd', bodyX, sy + 170, sw, 60, 'Кулдаун свайпа', 'swipeCooldown', settings, 0.25, 1.5, (v) => `${v.toFixed(2)} с`);
+        this._addButton('shp_swp2', bodyX + 500, sy + 176, sw, 54, `Свайп для смены фигур: ${settings.swipeShapesEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.swipeShapesEnabled, () => {
+          settings.swipeShapesEnabled = !settings.swipeShapesEnabled;
+        });
+        this._addButton('shp_cnt2', bodyX, sy + 260, 305, 56, `Режим: ${settings.shapeContourOnly ? 'Контур' : 'Заливка'}`, settings.shapeContourOnly, () => {
+          settings.shapeContourOnly = !settings.shapeContourOnly;
+        });
+        this._addButton('shp_3d2', bodyX + 325, sy + 260, 305, 56, `Глубина: ${settings.shapeIs3D ? '3D' : '2D'}`, settings.shapeIs3D, () => {
+          settings.shapeIs3D = !settings.shapeIs3D;
+        });
+        this._addButton('shp_norea2', bodyX + 650, sy + 260, 318, 56, `Не собирать после взрыва: ${settings.noReassembleAfterBurst ? 'ДА' : 'НЕТ'}`, settings.noReassembleAfterBurst, () => {
+          settings.noReassembleAfterBurst = !settings.noReassembleAfterBurst;
+        });
       }
-
-      const optY = bodyY + 432;
-      this._addButton('shp_pg', bodyX, optY, 130, 52, `Стр ${this.shapePage + 1}/2`, false, () => {
-        this.shapePage = (this.shapePage + 1) % 2;
-      });
-      this._addButton('shp_free', bodyX + 140, optY, 145, 52, 'Свободно', settings.shapeIndex === 0, () => {
-        settings.shapeIndex = 0;
-      });
-      this._addButton('shp_cnt', bodyX + 295, optY, 155, 52, settings.shapeContourOnly ? 'Контур' : 'Заливка', settings.shapeContourOnly, () => {
-        settings.shapeContourOnly = !settings.shapeContourOnly;
-      });
-      this._addButton('shp_3d', bodyX + 460, optY, 100, 52, settings.shapeIs3D ? '3D' : '2D', settings.shapeIs3D, () => {
-        settings.shapeIs3D = !settings.shapeIs3D;
-      });
-      this._addButton('shp_swp', bodyX + 570, optY, 185, 52, `Свайп: ${settings.swipeShapesEnabled ? 'ВКЛ' : 'ВЫКЛ'}`, settings.swipeShapesEnabled, () => {
-        settings.swipeShapesEnabled = !settings.swipeShapesEnabled;
-      });
-      this._addButton('shp_norea', bodyX + 765, optY, 203, 52, `Не собирать: ${settings.noReassembleAfterBurst ? 'ДА' : 'НЕТ'}`, settings.noReassembleAfterBurst, () => {
-        settings.noReassembleAfterBurst = !settings.noReassembleAfterBurst;
-      });
-
-      this._addSlider('shp_hold', bodyX, optY + 64, 460, 58, 'Сила удержания фигуры', 'shapeHoldStrength', settings, 0.1, 1.0);
-      this._addSlider('shp_scale', bodyX + 500, optY + 64, 460, 58, 'Размер фигуры', 'shapeScale', settings, 0.3, 1.15);
     } else if (this.activeTab === 3) {
       // ПРОСТРАНСТВО
       ctx.fillStyle = '#9db0d8';
       ctx.font = '600 19px system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText('Стиль стенок контейнера:', bodyX, bodyY + 24);
+      ctx.fillText('Стиль стенок контейнера:', bodyX, bodyY + 22);
       CONTAINER_STYLES.forEach((st, i) => {
-        this._addButton(`csty_${i}`, bodyX + i * 244, bodyY + 40, 232, 60, st, settings.containerStyle === i, () => {
+        this._addButton(`csty_${i}`, bodyX + i * 244, bodyY + 36, 232, 54, st, settings.containerStyle === i, () => {
           settings.containerStyle = i;
         });
       });
 
-      this._addSlider('sp_csize', bodyX, bodyY + 126, 600, 66, 'Размер контейнера', 'containerSize', settings, CONTAINER_CONFIG.minSize, CONTAINER_CONFIG.maxSize, (v) => `${v.toFixed(2)} м`);
-      this._addButton('sp_recenter', bodyX + 630, bodyY + 132, 338, 60, 'Перецентрировать куб', false, () => {
+      this._addSlider('sp_csize', bodyX, bodyY + 112, 460, 62, 'Размер контейнера', 'containerSize', settings, CONTAINER_CONFIG.minSize, CONTAINER_CONFIG.maxSize, (v) => `${v.toFixed(2)} м`);
+      this._addSlider('sp_inertia', bodyX + 500, bodyY + 112, 460, 62, 'Инерция «снежного шара»', 'snowglobeInertia', settings, 0, 2.0, (v) => `${v.toFixed(2)}x`);
+
+      this._addButton('sp_recenter', bodyX, bodyY + 194, 460, 54, 'Перецентрировать куб перед собой', false, () => {
         actions.recenterContainer();
+      });
+      this._addButton('sp_lock', bodyX + 500, bodyY + 194, 460, 54, `Зафиксировать куб: ${settings.containerLocked ? 'ДА' : 'НЕТ'}`, settings.containerLocked, () => {
+        settings.containerLocked = !settings.containerLocked;
       });
 
       ctx.fillStyle = '#9db0d8';
-      ctx.fillText('Окружение (без перезапуска XR):', bodyX, bodyY + 248);
+      ctx.fillText('Окружение (без перезапуска XR):', bodyX, bodyY + 284);
       const envCols = ENVIRONMENTS.length;
       const envW = Math.floor((bodyW - (envCols - 1) * 12) / envCols);
       ENVIRONMENTS.forEach((env, i) => {
-        this._addButton(`env_${i}`, bodyX + i * (envW + 12), bodyY + 266, envW, 74, env.name, settings.environmentIndex === i, () => {
+        this._addButton(`env_${i}`, bodyX + i * (envW + 12), bodyY + 302, envW, 74, env.name, settings.environmentIndex === i, () => {
           settings.environmentIndex = i;
         }, { font: '600 17px system-ui, sans-serif' });
       });
@@ -672,15 +708,22 @@ export class WristMenu {
       });
       this._addSlider('sy_dtout', bodyX + 500, bodyY + 98, 460, 66, 'Таймаут Demo Mode', 'demoTimeoutSeconds', settings, 10, 60, (v) => `${Math.round(v)} с`);
 
-      this._addButton('sy_onb', bodyX, bodyY + 206, 460, 66, 'Повторить обучение (бабочка)', false, () => {
+      this._addButton('sy_onb', bodyX, bodyY + 200, 308, 62, 'Обучение (бабочка)', false, () => {
         actions.restartOnboarding();
         this.close();
       });
-      this._addButton('sy_rst_cube', bodyX + 500, bodyY + 206, 460, 66, 'Собрать частицы в куб', false, () => {
+      this._addButton('sy_rst_cube', bodyX + 326, bodyY + 200, 308, 62, 'Собрать в куб', false, () => {
         actions.resetParticles();
       });
+      const tierLabels = { auto: 'Авто', high: '10 976', medium: '6 912', low: '4 096' };
+      const tierOrder = ['auto', 'high', 'medium', 'low'];
+      this._addButton('sy_tier', bodyX + 652, bodyY + 200, 308, 62, `Частиц: ${tierLabels[settings.particleTier] || 'Авто'}`, false, () => {
+        const cur = tierOrder.indexOf(settings.particleTier);
+        settings.particleTier = tierOrder[(cur + 1) % tierOrder.length];
+        actions.applyParticleTier();
+      });
 
-      this._addButton('sy_rst_all', bodyX, bodyY + 310, 960, 68, 'Сбросить все настройки к умолчанию', false, () => {
+      this._addButton('sy_rst_all', bodyX, bodyY + 296, 960, 68, 'Сбросить все настройки к умолчанию', false, () => {
         actions.resetAllSettings();
       });
     }

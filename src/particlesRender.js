@@ -21,11 +21,14 @@ uniform float uAudioBass;
 uniform float uAudioMid;
 uniform float uAudioTreble;
 uniform float uAudioReactivity;
+uniform float uColorDriftEnabled;
+uniform float uColorDriftSpeed;
 uniform vec3 uCamPosLocal;
 
 varying float vScalar;
 varying float vTrailAlpha;
 varying float vEnergy;
+varying float vParticleHueDrift;
 
 void main() {
   vec4 posData;
@@ -86,6 +89,16 @@ void main() {
     s = fract(sin(pos.x * 5.3 + pos.y * 4.1) * 0.3 + cos(pos.z * 6.2 - uTime * 0.3) * 0.3 + 0.5);
   }
 
+  if (uColorDriftEnabled > 0.5) {
+    float phase = aSeed * 6.2831853;
+    float wave = sin(uTime * (0.45 + 0.55 * uColorDriftSpeed) + phase) * 0.16;
+    float flow = uTime * 0.085 * uColorDriftSpeed;
+    s = fract(s + flow + wave + aSeed * 0.25);
+    vParticleHueDrift = fract(uTime * 0.06 * uColorDriftSpeed + aSeed * 0.45 + 0.12 * sin(uTime * 0.5 + phase));
+  } else {
+    vParticleHueDrift = 0.0;
+  }
+
   vScalar = clamp(s, 0.02, 0.98);
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
@@ -112,6 +125,7 @@ uniform float uSpriteShape;
 varying float vScalar;
 varying float vTrailAlpha;
 varying float vEnergy;
+varying float vParticleHueDrift;
 
 vec3 rgb2hsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -163,9 +177,9 @@ void main() {
   vec3 colB = texture2D(uPaletteB, vec2(vScalar, 0.5)).rgb;
   vec3 col = mix(colA, colB, uPaletteMix);
 
-  if (abs(uHueShift) > 0.001 || abs(uSaturation - 1.0) > 0.001) {
+  if (abs(uHueShift) > 0.001 || abs(vParticleHueDrift) > 0.001 || abs(uSaturation - 1.0) > 0.001) {
     vec3 hsv = rgb2hsv(col);
-    hsv.x = fract(hsv.x + uHueShift);
+    hsv.x = fract(hsv.x + uHueShift + vParticleHueDrift);
     hsv.y = clamp(hsv.y * uSaturation, 0.0, 1.0);
     col = hsv2rgb(hsv);
   }
@@ -245,6 +259,8 @@ export class ParticlesRenderer {
         uAudioMid: { value: 0 },
         uAudioTreble: { value: 0 },
         uAudioReactivity: { value: 0.6 },
+        uColorDriftEnabled: { value: 1 },
+        uColorDriftSpeed: { value: 0.45 },
         uCamPosLocal: { value: new THREE.Vector3() },
         uPaletteA: { value: this.defaultPaletteTex },
         uPaletteB: { value: this.defaultPaletteTex },
@@ -317,6 +333,8 @@ export class ParticlesRenderer {
     u.uAudioMid.value = audioData.mid;
     u.uAudioTreble.value = audioData.treble;
     u.uAudioReactivity.value = settings.audioReactivity;
+    u.uColorDriftEnabled.value = settings.colorDriftEnabled ? 1 : 0;
+    u.uColorDriftSpeed.value = settings.colorDriftSpeed;
 
     u.uHueShift.value = settings.hueShift;
     u.uSaturation.value = settings.saturation;

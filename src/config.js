@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.1.0';
-export const STORAGE_KEY = 'spectrace_settings_v2';
+export const APP_VERSION = '1.3.0';
+export const STORAGE_KEY = 'spectrace_settings_v3';
 export const ONBOARDING_STORAGE_KEY = 'spectrace_onboarding_done_v1';
 
 // 112 * 98 = 10976 (Quest 3 / 90 Hz)
@@ -95,6 +95,9 @@ export const DEFAULT_SETTINGS = {
   // Physics & Gestures
   cohesion: 0.52,
   ambient: 0.35,
+  damping: 0.35,
+  orbSwirl: 0.45,
+  orbVolume: 0.065,
   fistSensitivity: 0.6,
   fistPullForce: 1.0,
   burstForce: 1.0,
@@ -114,6 +117,7 @@ export const DEFAULT_SETTINGS = {
   shapeIs3D: true,
   shapeHoldStrength: 0.65,
   shapeScale: 0.78,
+  shapeBreath: 0.35,
   swipeShapesEnabled: true,
   swipeSpeedThreshold: 1.15,
   swipeCooldown: 0.6,
@@ -122,6 +126,8 @@ export const DEFAULT_SETTINGS = {
   // Colors & Palettes
   colorModeIndex: 5, // Spectrum: rich multi-color shimmer out of the box
   paletteIndex: 2,   // Аврора
+  colorDriftEnabled: true,
+  colorDriftSpeed: 0.45,
   autoCyclePalettes: false,
   autoCycleInterval: 12,
   hueShift: 0.0,
@@ -135,6 +141,8 @@ export const DEFAULT_SETTINGS = {
   // Space & Container
   containerStyle: 2, // 0 Forcefield, 1 Invisible, 2 Thin Corner Frame (default clean), 3 Soft Glow
   containerSize: 0.52,
+  containerLocked: false,
+  snowglobeInertia: 1.0,
   environmentIndex: 0, // 0 Passthrough, 1 Cosmos, 2 Synth Horizon, 3 Sanctuary, 4 Black Void
 
   // Audio
@@ -145,6 +153,7 @@ export const DEFAULT_SETTINGS = {
 
   // System
   menuWristSide: 'left', // 'left' | 'right'
+  particleTier: 'auto', // 'auto' | 'high' | 'medium' | 'low'
   demoModeEnabled: false,
   demoTimeoutSeconds: 25,
   showFpsOverlay: false,

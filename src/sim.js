@@ -57,6 +57,9 @@ uniform float uTilesY;
 // Physics settings
 uniform float uCohesion;
 uniform float uAmbient;
+uniform float uDamping;
+uniform float uOrbSwirl;
+uniform float uOrbVolume;
 uniform float uSculptMode;
 uniform float uGravityEnabled;
 uniform float uGravityStrength;
@@ -82,12 +85,14 @@ uniform float uHandStrength[2];
 // Container inertia (snowglobe shake)
 uniform vec3 uContainerAccel;
 uniform vec3 uContainerAngVel;
+uniform float uSnowglobeInertia;
 
 // Shapes
 uniform sampler2D uShapeTargetTex;
 uniform float uShapeActive;
 uniform float uShapeHoldStrength;
 uniform float uShapeScale;
+uniform float uShapeBreath;
 uniform float uShapeShatter; // 0 = intact, 1 = shattered
 
 // Audio reactivity
@@ -201,8 +206,8 @@ void main() {
   }
 
   // 4. Container inertia (snowglobe shake)
-  force -= uContainerAccel;
-  force -= cross(uContainerAngVel, pos) * 1.4;
+  force -= uContainerAccel * uSnowglobeInertia;
+  force -= cross(uContainerAngVel, pos) * (1.4 * uSnowglobeInertia);
 
   // 5. Hand joints: collision repulsion + viscous hand follow
   float followRadius = max(0.04, uHandFollowRadius);
@@ -243,11 +248,11 @@ void main() {
     float dist = length(toPalm) + 1e-5;
     vec3 dir = toPalm / dist;
 
-    // Fist pull into a soft, voluminous ball of radius ~corePressureRadius
+    // Fist pull into a soft, voluminous ball of radius ~uOrbVolume
     if (uFistValue[h] > 0.04) {
       float fistFactor = pow(uFistValue[h], 1.15) * uHandStrength[h];
       float rangeMask = 1.0 - smoothstep(pullRange * 0.45, pullRange * 1.4, dist);
-      float coreR = ${SIM_CONFIG.corePressureRadius.toFixed(4)};
+      float coreR = max(0.025, uOrbVolume);
 
       if (dist > coreR) {
         // Smooth inward pull with orbital swirl for lush phantom feel
@@ -255,7 +260,7 @@ void main() {
         force += dir * pullMag;
         // Gentle tangent swirl inside the palm ball
         vec3 swirl = normalize(cross(dir, vec3(0.0, 1.0, 0.25)) + vec3(0.001));
-        force += swirl * (fistFactor * 0.45 * rangeMask);
+        force += swirl * (fistFactor * uOrbSwirl * rangeMask);
       } else {
         // Soft internal cushion so particles form a warm volumetric orb, not a point
         float outPush = (coreR - dist) / coreR;
@@ -271,11 +276,12 @@ void main() {
     }
   }
 
-  // 7. Shape target spring
+  // 7. Shape target spring (with gentle breathing pulse)
   if (uShapeActive > 0.5) {
     float intactMask = 1.0 - smoothstep(0.0, 1.0, uShapeShatter);
     if (intactMask > 0.01) {
-      vec3 targetLocal = texture2D(uShapeTargetTex, uv).xyz * (uHalfSize * uShapeScale);
+      float breath = 1.0 + sin(uTime * 1.6) * (0.04 * uShapeBreath);
+      vec3 targetLocal = texture2D(uShapeTargetTex, uv).xyz * (uHalfSize * uShapeScale * breath);
       vec3 toTarget = targetLocal - pos;
       float springK = mix(2.5, 16.0, uShapeHoldStrength) * intactMask;
       force += toTarget * springK - vel * (1.4 * uShapeHoldStrength * intactMask);
@@ -286,7 +292,8 @@ void main() {
   vel += force * uDt;
 
   // Damping (Sculpt mode holds shape like clay)
-  float dampRate = mix(1.45, 5.8, uSculptMode);
+  float baseDamp = mix(0.45, 3.4, clamp(uDamping, 0.0, 1.0));
+  float dampRate = mix(baseDamp, 5.8, uSculptMode);
   vel *= exp(-dampRate * uDt);
 
   // Soft container walls with bounce
@@ -515,6 +522,9 @@ export class ParticleSim {
 
     vU.uCohesion = { value: 0.52 };
     vU.uAmbient = { value: 0.35 };
+    vU.uDamping = { value: 0.35 };
+    vU.uOrbSwirl = { value: 0.45 };
+    vU.uOrbVolume = { value: 0.065 };
     vU.uSculptMode = { value: 0 };
     vU.uGravityEnabled = { value: 0 };
     vU.uGravityStrength = { value: 0.35 };
@@ -543,11 +553,13 @@ export class ParticleSim {
 
     vU.uContainerAccel = { value: new THREE.Vector3() };
     vU.uContainerAngVel = { value: new THREE.Vector3() };
+    vU.uSnowglobeInertia = { value: 1.0 };
 
     vU.uShapeTargetTex = { value: this.dummyShapeTex };
     vU.uShapeActive = { value: 0 };
     vU.uShapeHoldStrength = { value: 0.65 };
     vU.uShapeScale = { value: 0.78 };
+    vU.uShapeBreath = { value: 0.35 };
     vU.uShapeShatter = { value: 0 };
 
     vU.uAudioBass = { value: 0 };
@@ -657,6 +669,9 @@ export class ParticleSim {
     vU.uTime.value = this.elapsedTime;
     vU.uCohesion.value = settings.cohesion;
     vU.uAmbient.value = settings.ambient;
+    vU.uDamping.value = settings.damping;
+    vU.uOrbSwirl.value = settings.orbSwirl;
+    vU.uOrbVolume.value = settings.orbVolume;
     vU.uSculptMode.value = settings.sculptMode ? 1 : 0;
     vU.uGravityEnabled.value = settings.gravityEnabled ? 1 : 0;
     vU.uGravityStrength.value = settings.gravityStrength;
@@ -671,9 +686,11 @@ export class ParticleSim {
 
     vU.uContainerAccel.value.copy(container.localAccel);
     vU.uContainerAngVel.value.copy(container.localAngVel);
+    vU.uSnowglobeInertia.value = settings.snowglobeInertia;
 
     vU.uShapeHoldStrength.value = settings.shapeHoldStrength;
     vU.uShapeScale.value = settings.shapeScale;
+    vU.uShapeBreath.value = settings.shapeBreath;
 
     vU.uAudioBass.value = audioData.bass;
     vU.uAudioMid.value = audioData.mid;
