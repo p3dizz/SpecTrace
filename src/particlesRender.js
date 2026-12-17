@@ -27,12 +27,6 @@ varying float vScalar;
 varying float vTrailAlpha;
 varying float vEnergy;
 
-vec3 hsv2rgb(vec3 c) {
-  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-}
-
 void main() {
   vec4 posData;
   if (aTrailIdx < 0.5) {
@@ -62,57 +56,46 @@ void main() {
   vec3 normP = clamp((pos / max(0.05, uHalfSize)) * 0.5 + 0.5, 0.0, 1.0);
 
   if (mode == 0) {
-    // Flow: speed + directional angle
     float dirMix = dot(normalize(vel + vec3(0.0001)), vec3(0.577, 0.577, 0.577)) * 0.25 + 0.25;
-    s = clamp(speed * 0.36 + dirMix, 0.0, 1.0);
+    s = clamp(speed * 0.36 + dirMix + aSeed * 0.12, 0.0, 1.0);
   } else if (mode == 1) {
-    // Thermal: molten lava driven by density + kinetic heat
     s = clamp(density * 0.72 + speed * 0.28, 0.0, 1.0);
   } else if (mode == 2) {
-    // Vortex: radial distance + swirl angle
     float r = length(pos.xz) / max(0.05, uHalfSize);
     float ang = atan(pos.z, pos.x) / 6.283185 + 0.5;
     s = fract(r * 0.55 + ang * 0.35 + speed * 0.15);
   } else if (mode == 3) {
-    // Aurora: vertical height + gentle sine waves
     s = clamp(normP.y * 0.75 + 0.25 * sin(pos.x * 7.0 + pos.z * 5.0 + uTime * 0.8), 0.0, 1.0);
   } else if (mode == 4) {
-    // Kinetic: instant acceleration / energy bursts
     s = clamp(posData.w * 0.85 + speed * 0.35, 0.0, 1.0);
   } else if (mode == 5) {
-    // Spectrum: spatial 3D rainbow sweep
-    s = fract(normP.x * 0.38 + normP.y * 0.34 + normP.z * 0.28 + uTime * 0.04);
+    s = fract(normP.x * 0.38 + normP.y * 0.34 + normP.z * 0.28 + uTime * 0.035);
   } else if (mode == 6) {
-    // Bonus: Pressure (core vs shell)
     s = clamp(pow(density, 0.75), 0.0, 1.0);
   } else if (mode == 7) {
-    // Bonus: Pulse (audio + concentric wave)
     float r3 = length(pos) / max(0.05, uHalfSize);
     s = fract(r3 * 0.8 - uTime * 0.35 + uAudioBass * uAudioReactivity * 0.45);
   } else if (mode == 8) {
-    // Bonus: Prism (view angle + velocity iridescence)
     vec3 vDir = normalize(uCamPosLocal - pos);
     float fres = abs(dot(vDir, normalize(vel + vec3(0.01, 1.0, 0.0))));
     s = clamp(fres * 0.75 + aSeed * 0.25, 0.0, 1.0);
   } else if (mode == 9) {
-    // Bonus: Depth (distance from player)
     float d = length(uCamPosLocal - pos);
     s = clamp((d - 0.15) / max(0.4, uHalfSize * 2.2), 0.0, 1.0);
   } else {
-    // Bonus: Nebula (organic spatial bands)
     s = fract(sin(pos.x * 5.3 + pos.y * 4.1) * 0.3 + cos(pos.z * 6.2 - uTime * 0.3) * 0.3 + 0.5);
   }
 
-  vScalar = clamp(s, 0.01, 0.99);
+  vScalar = clamp(s, 0.02, 0.98);
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
 
   float audioSize = 1.0 + uAudioReactivity * uAudioTreble * 0.35;
-  float trailScale = aTrailIdx < 0.5 ? 1.0 : mix(0.85, 0.5, aTrailIdx / 3.0);
-  float baseWorldSize = 0.014 * uParticleSize * audioSize * trailScale;
-  float dist = max(0.12, -mvPosition.z);
-  gl_PointSize = clamp((baseWorldSize * uPixelHeight) / dist, 1.5, 42.0);
+  float trailScale = aTrailIdx < 0.5 ? 1.0 : mix(0.8, 0.45, aTrailIdx / 3.0);
+  float baseWorldSize = 0.0085 * uParticleSize * audioSize * trailScale;
+  float dist = max(0.14, -mvPosition.z);
+  gl_PointSize = clamp((baseWorldSize * uPixelHeight) / dist, 2.0, 22.0);
 }
 `;
 
@@ -148,30 +131,32 @@ vec3 hsv2rgb(vec3 c) {
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float shapeMask = 0.0;
+  float coreHot = 0.0;
   int sp = int(uSpriteShape + 0.5);
 
   if (sp == 0) {
-    // Soft glowing circle
+    // Silky luminous mote: crisp glowing core + soft colored halo
     float r2 = dot(p, p);
     if (r2 > 1.0) discard;
-    shapeMask = exp(-r2 * 3.1) * (1.0 - r2 * 0.45);
+    coreHot = exp(-r2 * 11.0);
+    float halo = exp(-r2 * 2.8) * (1.0 - r2);
+    shapeMask = clamp(coreHot * 0.65 + halo * 0.55, 0.0, 1.0);
   } else if (sp == 1) {
-    // Crisp circle
     float r = length(p);
     if (r > 1.0) discard;
-    shapeMask = 1.0 - smoothstep(0.72, 1.0, r);
+    shapeMask = 1.0 - smoothstep(0.68, 1.0, r);
+    coreHot = (1.0 - smoothstep(0.0, 0.45, r)) * 0.5;
   } else if (sp == 2) {
-    // 4-point star sparkle
     float r = length(p);
     if (r > 1.0) discard;
-    float crossArm = max(exp(-abs(p.x) * 7.5) * (1.0 - abs(p.y)), exp(-abs(p.y) * 7.5) * (1.0 - abs(p.x)));
-    float core = exp(-r * r * 6.0);
-    shapeMask = clamp(core * 0.85 + crossArm * 0.75, 0.0, 1.0);
+    float crossArm = max(exp(-abs(p.x) * 8.0) * (1.0 - abs(p.y)), exp(-abs(p.y) * 8.0) * (1.0 - abs(p.x)));
+    coreHot = exp(-r * r * 8.5);
+    shapeMask = clamp(coreHot * 0.75 + crossArm * 0.7, 0.0, 1.0);
   } else {
-    // Soft rounded square
     float d = max(abs(p.x), abs(p.y));
     if (d > 1.0) discard;
-    shapeMask = 1.0 - smoothstep(0.62, 1.0, d);
+    shapeMask = 1.0 - smoothstep(0.58, 1.0, d);
+    coreHot = (1.0 - smoothstep(0.0, 0.4, d)) * 0.45;
   }
 
   vec3 colA = texture2D(uPaletteA, vec2(vScalar, 0.5)).rgb;
@@ -185,11 +170,14 @@ void main() {
     col = hsv2rgb(hsv);
   }
 
-  float energyGlow = 1.0 + vEnergy * 0.45 * uGlowIntensity;
-  col *= uBrightness * energyGlow;
+  // Hot inner center mixed toward luminous pastel tint, outer halo keeps deep saturated palette color
+  vec3 luminousCol = mix(col, mix(col, vec3(1.0), 0.55), coreHot * 0.65);
+  float energyBoost = 1.0 + vEnergy * 0.42 * uGlowIntensity;
+  vec3 finalCol = clamp(luminousCol * uBrightness * energyBoost, 0.0, 1.0);
 
-  float alpha = shapeMask * vTrailAlpha * clamp(0.65 + 0.35 * uGlowIntensity, 0.2, 1.2);
-  gl_FragColor = vec4(col * alpha, alpha);
+  // Premultiplied alpha output: works cleanly in BOTH AR passthrough and VR environments!
+  float alpha = clamp(shapeMask * vTrailAlpha * (0.78 + 0.22 * uGlowIntensity), 0.0, 0.98);
+  gl_FragColor = vec4(finalCol * alpha, alpha);
 }
 `;
 
@@ -205,22 +193,6 @@ export class ParticlesRenderer {
     const trailIdx = new Float32Array(totalVertices);
     const seeds = new Float32Array(totalVertices);
 
-    // Order vertices by trail layer: first 0..maxCount-1 are heads (trailIdx = 0),
-    // then tails 1, 2, 3 so setDrawRange(0, activeCount) vs (0, activeCount * 4) works cleanly
-    // Wait: if we interleave per particle: [p0_t0, p0_t1, p0_t2, p0_t3, p1_t0, ...]
-    // then setDrawRange(0, activeCount * 4) works for trails, OR if we put heads first [0..maxCount-1],
-    // trails wouldn't match activeCount when activeCount < maxCount unless we interleave!
-    // Actually: if trails are ON, we draw activeCount * 4 interleaved; if trails are OFF, we can either
-    // skip tail fragments via uniform or draw a separate non-trail index? Wait: even simpler!
-    // Interleave? If interleaved, without trails we'd still vertex-process tails unless skipped.
-    // Even better: use an IndexBuffer (Uint32Array or Uint16Array? maxCount*4 = 43904 < 65535 -> Uint16Array works!!)!
-    // With indexBuffer: indices[0 .. maxCount-1] are all heads! indices[maxCount .. maxCount*4-1] are tails for particles [0..maxCount-1]!
-    // Wait: if activeCount < maxCount, we just update index count or draw all activeCount heads then activeCount*3 tails!
-    // Even simpler: keep non-indexed interleaved per-particle AND only pack heads in [0..maxCount-1] when trails OFF? No, in interleaved:
-    // If we use a single Uint16Array index buffer where we rebuild draw order ONLY when activeCount or trailsEnabled changes (rarely!):
-    // indices[0..activeCount-1] = head vertices 0..activeCount-1;
-    // if trails: indices[activeCount..activeCount*4-1] = tail vertices!
-    // That gives 100% exact vertex count, ZERO wasted vertex shader invocations when trails are off, and works for any activeCount!
     let ptr = 0;
     for (let t = 0; t < SIM_CONFIG.trailFrames; t++) {
       for (let y = 0; y < sim.texHeight; y++) {
@@ -240,11 +212,9 @@ export class ParticlesRenderer {
     geometry.setAttribute('aTrailIdx', new THREE.BufferAttribute(trailIdx, 1));
     geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
 
-    // Pre-allocate index buffer (max 43,904 < 65,535 -> Uint16Array fits!)
     this.indices = new Uint16Array(totalVertices);
     geometry.setIndex(new THREE.BufferAttribute(this.indices, 1));
 
-    // Default fallback 1D rainbow palette texture until Stage 8 wires palettes.js
     const defaultPal = new Uint8Array(256 * 4);
     for (let i = 0; i < 256; i++) {
       const t = i / 255;
@@ -267,9 +237,9 @@ export class ParticlesRenderer {
         uTrailTex2: { value: sim.getTrailTexture(2) },
         uTrailTex3: { value: sim.getTrailTexture(3) },
         uTime: { value: 0 },
-        uParticleSize: { value: 1.0 },
+        uParticleSize: { value: 0.9 },
         uPixelHeight: { value: 900 },
-        uColorMode: { value: 0 },
+        uColorMode: { value: 5 },
         uHalfSize: { value: 0.26 },
         uAudioBass: { value: 0 },
         uAudioMid: { value: 0 },
@@ -280,15 +250,19 @@ export class ParticlesRenderer {
         uPaletteB: { value: this.defaultPaletteTex },
         uPaletteMix: { value: 0 },
         uHueShift: { value: 0 },
-        uSaturation: { value: 1.0 },
-        uBrightness: { value: 1.0 },
+        uSaturation: { value: 1.15 },
+        uBrightness: { value: 1.05 },
         uGlowIntensity: { value: 1.0 },
         uSpriteShape: { value: 0 },
       },
       vertexShader: PARTICLE_VERTEX_SHADER,
       fragmentShader: PARTICLE_FRAGMENT_SHADER,
       transparent: true,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       depthWrite: false,
       depthTest: true,
     });
@@ -310,7 +284,6 @@ export class ParticlesRenderer {
 
     let ptr = 0;
     if (trailsEnabled) {
-      // Draw tails first (back to front) then heads
       for (let t = 3; t >= 1; t--) {
         const base = t * this.maxCount;
         for (let i = 0; i < activeCount; i++) {

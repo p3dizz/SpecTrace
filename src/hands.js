@@ -77,17 +77,18 @@ export class HandTracker {
     this.clapCooldown = 0;
     this.doubleClapTriggered = false;
 
-    // Visual spheres for all 50 joints (1 InstancedMesh draw call)
+    // Visual spheres for all 50 joints (1 InstancedMesh draw call, sleek holographic style)
     const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
     const sphereMat = new THREE.MeshBasicMaterial({
-      color: 0x8de8ff,
+      color: 0xa6ecff,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.32,
       depthWrite: false,
     });
     this.jointsMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, TOTAL_JOINTS);
     this.jointsMesh.frustumCulled = false;
     this.jointsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.jointsMesh.renderOrder = 3;
     scene.add(this.jointsMesh);
 
     // Floating world-space hint when hands are lost
@@ -461,7 +462,8 @@ export class HandTracker {
         if (h.strength > 0.01) {
           this.jointPosRadArray[idx].set(p.x, p.y, p.z, r);
           this.jointVelArray[idx].copy(h.velocities[i]);
-          this._scale.setScalar(Math.max(0.001, r));
+          const isTip = i === 4 || i === 9 || i === 14 || i === 19 || i === 24;
+          this._scale.setScalar(Math.max(0.001, r * (isTip ? 0.85 : 0.65)));
           this._mat4.compose(p, this._quat.identity(), this._scale);
         } else {
           this.jointPosRadArray[idx].set(0, -10, 0, 0);

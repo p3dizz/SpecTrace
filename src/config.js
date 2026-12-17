@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.0.0';
-export const STORAGE_KEY = 'spectrace_settings_v1';
+export const APP_VERSION = '1.1.0';
+export const STORAGE_KEY = 'spectrace_settings_v2';
 export const ONBOARDING_STORAGE_KEY = 'spectrace_onboarding_done_v1';
 
 // 112 * 98 = 10976 (Quest 3 / 90 Hz)
@@ -38,7 +38,7 @@ export const SIM_CONFIG = {
 export const XR_CONFIG = {
   sessionMode: 'immersive-ar',
   requiredFeatures: ['local-floor'],
-  optionalFeatures: ['hand-tracking', 'layers'],
+  optionalFeatures: ['hand-tracking'],
   framebufferScaleFactor: 1.0,
   foveation: 1.0,
   targetFrameRateQuest3: 90,
@@ -120,22 +120,22 @@ export const DEFAULT_SETTINGS = {
   noReassembleAfterBurst: false,
 
   // Colors & Palettes
-  colorModeIndex: 0,
-  paletteIndex: 0,
+  colorModeIndex: 5, // Spectrum: rich multi-color shimmer out of the box
+  paletteIndex: 2,   // Аврора
   autoCyclePalettes: false,
   autoCycleInterval: 12,
   hueShift: 0.0,
-  saturation: 1.0,
-  brightness: 1.0,
+  saturation: 1.15,
+  brightness: 1.05,
   glowIntensity: 1.0,
-  particleSize: 1.0,
+  particleSize: 0.9,
   spriteShape: 0, // 0 soft circle, 1 crisp circle, 2 star, 3 square
   trailsEnabled: false,
 
   // Space & Container
-  containerStyle: 0, // 0 Forcefield, 1 Invisible, 2 Thin Frame, 3 Soft Glow
+  containerStyle: 2, // 0 Forcefield, 1 Invisible, 2 Thin Corner Frame (default clean), 3 Soft Glow
   containerSize: 0.52,
-  environmentIndex: 0, // 0 Passthrough, 1 Outer Space, 2 Liminal, 3 Black Void
+  environmentIndex: 0, // 0 Passthrough, 1 Cosmos, 2 Synth Horizon, 3 Sanctuary, 4 Black Void
 
   // Audio
   musicEnabled: true,

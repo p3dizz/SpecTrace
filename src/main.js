@@ -41,7 +41,8 @@ renderer.xr.setFoveation(XR_CONFIG.foveation);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.04, 80);
-camera.position.set(0, 1.35, 0.35);
+camera.position.set(0, 1.32, 0.25);
+camera.lookAt(0, 1.25, -0.58);
 
 const perf = new PerfMonitor();
 perf.createHudSprite(scene);
@@ -146,6 +147,8 @@ window.addEventListener('resize', () => {
 });
 
 let currentSession = null;
+let didInitialXrRecenter = false;
+let xrFrameWaitCount = 0;
 
 async function checkXrSupport() {
   if (!('xr' in navigator)) {
@@ -196,6 +199,8 @@ async function startXrSession() {
     }
 
     currentSession = session;
+    didInitialXrRecenter = false;
+    xrFrameWaitCount = 0;
     overlay.classList.add('hidden');
 
     // Request highest refresh rate & match Spectrance particle tier (Quest 3: 90Hz / 10976, Quest 2: 72Hz / 6912)
@@ -227,7 +232,6 @@ async function startXrSession() {
 
     await renderer.xr.setSession(session);
     hands.onInputSourcesChange(session);
-    container.recenter(camera);
   } catch (err) {
     xrStatusEl.textContent = `Не удалось запустить WebXR: ${err?.message || err}`;
     xrStatusEl.classList.add('error');
@@ -262,6 +266,24 @@ renderer.setAnimationLoop((time, frame) => {
 
   const xrFrame = frame || renderer.xr.getFrame();
   const refSpace = renderer.xr.isPresenting ? renderer.xr.getReferenceSpace() : null;
+
+  // Recenter container on first active XR frame once headset local-floor pose is populated
+  if (renderer.xr.isPresenting && xrFrame && !didInitialXrRecenter) {
+    xrFrameWaitCount++;
+    const xrCam = renderer.xr.getCamera();
+    if ((xrCam && xrCam.position.y > 0.2) || xrFrameWaitCount > 15) {
+      didInitialXrRecenter = true;
+      container.recenter(xrCam || camera);
+      hands.onInputSourcesChange(currentSession);
+    }
+  }
+
+  // Fallback sync if Quest hand tracking connects without firing inputsourceschange
+  if (currentSession && (!hands.hands.left.connected || !hands.hands.right.connected)) {
+    if (currentSession.inputSources && currentSession.inputSources.length > 0) {
+      hands.onInputSourcesChange(currentSession);
+    }
+  }
 
   hands.update(xrFrame, refSpace, dt, camera, settings);
   const menuInteracting = menu.update(dt, hands, camera, settings, menuActions, timeSec);

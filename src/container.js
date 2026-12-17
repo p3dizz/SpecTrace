@@ -12,9 +12,10 @@ void main() {
 }
 `;
 
+// Premultiplied-alpha safe hologram shader: NEVER fills faces solidly in passthrough AR!
 const FORCEFIELD_FRAGMENT = /* glsl */ `
 uniform float uTime;
-uniform float uStyle; // 0 forcefield, 1 invisible, 2 thin frame, 3 soft glow
+uniform float uStyle; // 0 forcefield, 1 invisible, 2 corner frame, 3 soft glow
 uniform vec3 uTouchPoints[2];
 uniform float uTouchStrength[2];
 uniform vec3 uAccentColor;
@@ -27,49 +28,60 @@ void main() {
 
   vec3 ap = abs(vLocalPos);
   vec3 edgeDist = vec3(0.5) - ap;
-  float minEdge = min(edgeDist.x, min(edgeDist.y, edgeDist.z));
-  // Detect box edges (where two axes are near 0.5)
-  float edgeMask = 0.0;
+
+  // Distance to nearest cube edge (where two axes approach 0.5)
   float dXY = max(edgeDist.x, edgeDist.y);
   float dXZ = max(edgeDist.x, edgeDist.z);
   float dYZ = max(edgeDist.y, edgeDist.z);
   float edgeMetric = min(dXY, min(dXZ, dYZ));
-  edgeMask = 1.0 - smoothstep(0.0, 0.022, edgeMetric);
+
+  // Corner brackets mask (only near vertices where all 3 axes are near 0.5)
+  float maxTwo = min(dXY, min(dXZ, dYZ));
+  float cornerDist = max(edgeDist.x, max(edgeDist.y, edgeDist.z));
+  float cornerBracket = (1.0 - smoothstep(0.0, 0.011, edgeMetric)) * (1.0 - smoothstep(0.11, 0.14, cornerDist));
 
   if (uStyle > 1.5 && uStyle < 2.5) {
-    // Thin Frame
-    if (edgeMask < 0.05) discard;
-    gl_FragColor = vec4(uAccentColor * 0.85, edgeMask * 0.55);
+    // Style 2: Sleek thin corner brackets + barely visible hairline edge
+    float hairline = (1.0 - smoothstep(0.0, 0.004, edgeMetric)) * 0.14;
+    float a = clamp(cornerBracket * 0.55 + hairline, 0.0, 0.65);
+    if (a < 0.02) discard;
+    vec3 col = mix(uAccentColor * 0.7, vec3(0.9, 0.98, 1.0), cornerBracket * 0.4);
+    gl_FragColor = vec4(col * a, a);
     return;
   }
 
   if (uStyle > 2.5) {
-    // Soft Glow
-    float rim = 1.0 - smoothstep(0.0, 0.14, edgeMetric);
-    float face = 0.035;
-    float a = clamp(rim * 0.35 + face, 0.0, 0.5);
-    gl_FragColor = vec4(uAccentColor, a);
+    // Style 3: Soft edge glow (edges only, clear center)
+    float rim = (1.0 - smoothstep(0.0, 0.045, edgeMetric)) * 0.28;
+    float a = clamp(rim + cornerBracket * 0.3, 0.0, 0.45);
+    if (a < 0.015) discard;
+    gl_FragColor = vec4(uAccentColor * a, a);
     return;
   }
 
-  // Style 0: Forcefield (animated grid + touch ripples)
+  // Style 0: Forcefield (crisp thin hex-like lines + touch ripples ONLY near touches, transparent faces)
   vec2 uvFace = abs(vNormal.x) > 0.5 ? vLocalPos.yz : (abs(vNormal.y) > 0.5 ? vLocalPos.xz : vLocalPos.xy);
-  vec2 grid = abs(fract(uvFace * 8.0 - 0.5) - 0.5) / 0.08;
-  float gridLine = 1.0 - min(min(grid.x, grid.y), 1.0);
+  vec2 grid = abs(fract(uvFace * 6.0 - 0.5) - 0.5);
+  float lineDist = min(grid.x, grid.y);
+  float thinGrid = 1.0 - smoothstep(0.01, 0.032, lineDist);
 
   float ripple = 0.0;
   for (int i = 0; i < 2; i++) {
     if (uTouchStrength[i] > 0.01) {
       float d = length(vLocalPos - uTouchPoints[i]);
-      float wave = sin(d * 34.0 - uTime * 9.0) * 0.5 + 0.5;
-      ripple += exp(-d * 5.0) * wave * uTouchStrength[i];
+      float wave = sin(d * 32.0 - uTime * 9.0) * 0.5 + 0.5;
+      ripple += exp(-d * 6.0) * wave * uTouchStrength[i];
     }
   }
 
-  float alpha = clamp(edgeMask * 0.55 + gridLine * 0.08 + ripple * 0.45, 0.0, 0.72);
-  if (alpha < 0.015) discard;
-  vec3 col = mix(uAccentColor * 0.75, vec3(0.85, 0.98, 1.0), clamp(ripple, 0.0, 1.0));
-  gl_FragColor = vec4(col, alpha);
+  float edgeLine = 1.0 - smoothstep(0.0, 0.008, edgeMetric);
+  // Grid is only visible near touch ripples or faintly near edges — center stays crystal clear!
+  float gridVisibility = clamp(ripple * 0.75 + (1.0 - smoothstep(0.0, 0.09, edgeMetric)) * 0.16, 0.0, 0.85);
+  float alpha = clamp(edgeLine * 0.42 + thinGrid * gridVisibility * 0.32 + ripple * 0.35, 0.0, 0.65);
+  if (alpha < 0.018) discard;
+
+  vec3 col = mix(uAccentColor * 0.85, vec3(0.85, 0.98, 1.0), clamp(ripple, 0.0, 1.0));
+  gl_FragColor = vec4(col * alpha, alpha);
 }
 `;
 
@@ -80,7 +92,7 @@ export class ParticleContainer {
     scene.add(this.group);
 
     this.size = CONTAINER_CONFIG.defaultSize;
-    this.style = 0;
+    this.style = 2;
 
     // Matrices & inertial tracking
     this.invMatrix = new THREE.Matrix4();
@@ -102,11 +114,12 @@ export class ParticleContainer {
     this.initialGroupPos = new THREE.Vector3();
 
     // Box shell mesh (unit cube scaled by this.size)
+    // BackSide + FrontSide handled cleanly with premultiplied NormalBlending so faces NEVER blow out
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
     this.boxMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uStyle: { value: 0 },
+        uStyle: { value: 2 },
         uTouchPoints: { value: [new THREE.Vector3(), new THREE.Vector3()] },
         uTouchStrength: { value: [0, 0] },
         uAccentColor: { value: new THREE.Color(0x6ae2ff) },
@@ -116,11 +129,15 @@ export class ParticleContainer {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
     this.boxMesh = new THREE.Mesh(boxGeo, this.boxMat);
     this.boxMesh.scale.setScalar(this.size);
-    this.boxMesh.renderOrder = 3;
+    this.boxMesh.renderOrder = 1;
     this.group.add(this.boxMesh);
 
     this._vA = new THREE.Vector3();
@@ -141,8 +158,8 @@ export class ParticleContainer {
       fwd.y = 0;
       if (fwd.lengthSq() > 0.001) fwd.normalize();
       else fwd.set(0, 0, -1);
-      this.group.position.copy(camera.position).addScaledVector(fwd, 0.58);
-      this.group.position.y = Math.max(0.85, camera.position.y - 0.14);
+      this.group.position.copy(camera.position).addScaledVector(fwd, 0.62);
+      this.group.position.y = Math.max(0.75, camera.position.y - 0.16);
       this.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), fwd);
     } else {
       this.group.position.set(...CONTAINER_CONFIG.defaultPos);

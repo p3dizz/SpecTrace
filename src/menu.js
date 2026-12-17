@@ -15,7 +15,7 @@ const TABS = [
   { id: 'system', label: 'Система' },
 ];
 
-const CONTAINER_STYLES = ['Forcefield', 'Невидимые', 'Каркас', 'Свечение'];
+const CONTAINER_STYLES = ['Forcefield', 'Невидимые', 'Уголки', 'Свечение'];
 const SPRITE_SHAPES = ['Мягкий круг', 'Чёткий круг', 'Звезда', 'Квадрат'];
 
 const PANEL_W = 0.46;
@@ -628,10 +628,12 @@ export class WristMenu {
 
       ctx.fillStyle = '#9db0d8';
       ctx.fillText('Окружение (без перезапуска XR):', bodyX, bodyY + 248);
+      const envCols = ENVIRONMENTS.length;
+      const envW = Math.floor((bodyW - (envCols - 1) * 12) / envCols);
       ENVIRONMENTS.forEach((env, i) => {
-        this._addButton(`env_${i}`, bodyX + i * 244, bodyY + 266, 232, 74, env.name, settings.environmentIndex === i, () => {
+        this._addButton(`env_${i}`, bodyX + i * (envW + 12), bodyY + 266, envW, 74, env.name, settings.environmentIndex === i, () => {
           settings.environmentIndex = i;
-        });
+        }, { font: '600 17px system-ui, sans-serif' });
       });
     } else if (this.activeTab === 4) {
       // ЗВУК
