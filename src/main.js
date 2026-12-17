@@ -257,6 +257,7 @@ async function startXrSession() {
 
     await renderer.xr.setSession(session);
     hands.onInputSourcesChange(session);
+    container.recenter(camera);
 
     // If headset opened an opaque session (no passthrough), show Astral Cosmos instead of a black void
     if (session.environmentBlendMode === 'opaque' && settings.environmentIndex === 0) {
@@ -270,6 +271,22 @@ async function startXrSession() {
 }
 
 btnEnterVr.addEventListener('click', startXrSession);
+const btnClearCache = document.getElementById('btn-clear-cache');
+if (btnClearCache) {
+  btnClearCache.addEventListener('click', async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {}
+    window.location.reload();
+  });
+}
 audioFileInput.addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (file) {
@@ -304,15 +321,17 @@ renderer.setAnimationLoop((time, frame) => {
 
     const xrFrame = frame || renderer.xr.getFrame();
     const refSpace = renderer.xr.isPresenting ? renderer.xr.getReferenceSpace() : null;
-    const activeCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
 
-    // Recenter container on first active XR frame once headset local-floor pose is populated
+    // Recenter container once headset local-floor pose is populated
     if (renderer.xr.isPresenting && xrFrame && !didInitialXrRecenter) {
       xrFrameWaitCount++;
-      if ((activeCam && activeCam.position.y > 0.2) || xrFrameWaitCount > 15) {
+      const xrCam = renderer.xr.getCamera();
+      if (xrCam && xrCam.position.y > 0.2 && xrCam.position.lengthSq() < 50) {
         didInitialXrRecenter = true;
-        container.recenter(activeCam);
+        container.recenter(xrCam);
         hands.onInputSourcesChange(currentSession);
+      } else if (xrFrameWaitCount > 20) {
+        didInitialXrRecenter = true;
       }
     }
 
@@ -323,8 +342,8 @@ renderer.setAnimationLoop((time, frame) => {
       }
     }
 
-    hands.update(xrFrame, refSpace, dt, activeCam, settings);
-    const menuInteracting = menu.update(dt, hands, activeCam, settings, menuActions, timeSec);
+    hands.update(xrFrame, refSpace, dt, camera, settings);
+    const menuInteracting = menu.update(dt, hands, camera, settings, menuActions, timeSec);
 
     // Swipe left/right cycles shapes (0 = free mode at start of list)
     const swipeDir = hands.hands.right.swipeDir || hands.hands.left.swipeDir;
@@ -353,7 +372,7 @@ renderer.setAnimationLoop((time, frame) => {
     shapes.prewarmStep(settings.shapeContourOnly, settings.shapeIs3D);
 
     const paletteState = palettes.update(dt, settings);
-    environments.update(dt, activeCam, settings, timeSec);
+    environments.update(dt, camera, settings, timeSec);
     audio.update(dt, settings, hands);
     container.update(dt, hands, settings, timeSec, menuInteracting);
 
@@ -367,15 +386,15 @@ renderer.setAnimationLoop((time, frame) => {
       saveSettings(settings);
       menu.dirty = true;
     });
-    particlesRender.update(settings, activeCam, container, renderer, audioData, timeSec, paletteState);
-    onboarding.update(dt, activeCam, hands, menu.isOpen, timeSec);
+    particlesRender.update(settings, camera, container, renderer, audioData, timeSec, paletteState);
+    onboarding.update(dt, camera, hands, menu.isOpen, timeSec);
     demoMode.update(dt, hands, settings, performDemoReset);
-    perf.update(dt, activeCam, settings, handleAutoDowngrade);
+    perf.update(dt, camera, settings, handleAutoDowngrade);
 
     hud2dAccum += dt;
     if (hud2dAccum >= 0.25) {
       hud2dAccum = 0;
-      hud2d.textContent = `v1.3 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
+      hud2d.textContent = `v1.4 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
     }
 
     renderer.render(scene, camera);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spectrace-cache-v5';
+const CACHE_NAME = 'spectrace-cache-v6';
 const CORE_URLS = [
   './manifest.webmanifest',
   './icons/icon-192.png',

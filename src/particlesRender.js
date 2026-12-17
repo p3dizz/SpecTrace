@@ -185,12 +185,11 @@ void main() {
   }
 
   // Hot inner center mixed toward luminous pastel tint, outer halo keeps deep saturated palette color
-  vec3 luminousCol = mix(col, mix(col, vec3(1.0), 0.55), coreHot * 0.65);
-  float energyBoost = 1.0 + vEnergy * 0.42 * uGlowIntensity;
-  vec3 finalCol = clamp(luminousCol * uBrightness * energyBoost, 0.0, 1.0);
+  vec3 luminousCol = mix(col, mix(col, vec3(1.0), 0.45), coreHot * 0.55);
+  float energyBoost = 1.0 + vEnergy * 0.45 * uGlowIntensity;
+  vec3 finalCol = luminousCol * uBrightness * energyBoost;
 
-  // Premultiplied alpha output: works cleanly in BOTH AR passthrough and VR environments!
-  float alpha = clamp(shapeMask * vTrailAlpha * (0.78 + 0.22 * uGlowIntensity), 0.0, 0.98);
+  float alpha = clamp(shapeMask * vTrailAlpha * (0.72 + 0.28 * uGlowIntensity), 0.0, 1.0);
   gl_FragColor = vec4(finalCol * alpha, alpha);
 }
 `;
@@ -274,8 +273,7 @@ export class ParticlesRenderer {
       vertexShader: PARTICLE_VERTEX_SHADER,
       fragmentShader: PARTICLE_FRAGMENT_SHADER,
       transparent: true,
-      blending: THREE.NormalBlending,
-      premultipliedAlpha: true,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       depthTest: true,
     });

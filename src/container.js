@@ -12,7 +12,6 @@ void main() {
 }
 `;
 
-// Premultiplied-alpha safe hologram shader: NEVER fills faces solidly in passthrough AR!
 const FORCEFIELD_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uStyle; // 0 forcefield, 1 invisible, 2 corner frame, 3 soft glow
@@ -24,46 +23,29 @@ varying vec3 vLocalPos;
 varying vec3 vNormal;
 
 void main() {
-  if (uStyle > 0.5 && uStyle < 1.5) discard; // Invisible
+  // Style 1 (Invisible) and Style 2 (Corner Frame uses LineSegments) discard faces completely
+  if (uStyle > 0.5 && uStyle < 2.5) discard;
 
   vec3 ap = abs(vLocalPos);
   vec3 edgeDist = vec3(0.5) - ap;
-
-  // Distance to nearest cube edge (where two axes approach 0.5)
   float dXY = max(edgeDist.x, edgeDist.y);
   float dXZ = max(edgeDist.x, edgeDist.z);
   float dYZ = max(edgeDist.y, edgeDist.z);
   float edgeMetric = min(dXY, min(dXZ, dYZ));
 
-  // Corner brackets mask (only near vertices where all 3 axes are near 0.5)
-  float maxTwo = min(dXY, min(dXZ, dYZ));
-  float cornerDist = max(edgeDist.x, max(edgeDist.y, edgeDist.z));
-  float cornerBracket = (1.0 - smoothstep(0.0, 0.011, edgeMetric)) * (1.0 - smoothstep(0.11, 0.14, cornerDist));
-
-  if (uStyle > 1.5 && uStyle < 2.5) {
-    // Style 2: Sleek thin corner brackets + barely visible hairline edge
-    float hairline = (1.0 - smoothstep(0.0, 0.004, edgeMetric)) * 0.14;
-    float a = clamp(cornerBracket * 0.55 + hairline, 0.0, 0.65);
-    if (a < 0.02) discard;
-    vec3 col = mix(uAccentColor * 0.7, vec3(0.9, 0.98, 1.0), cornerBracket * 0.4);
-    gl_FragColor = vec4(col * a, a);
-    return;
-  }
-
   if (uStyle > 2.5) {
-    // Style 3: Soft edge glow (edges only, clear center)
-    float rim = (1.0 - smoothstep(0.0, 0.045, edgeMetric)) * 0.28;
-    float a = clamp(rim + cornerBracket * 0.3, 0.0, 0.45);
-    if (a < 0.015) discard;
-    gl_FragColor = vec4(uAccentColor * a, a);
+    // Style 3: Soft edge glow (edges only)
+    float rim = (1.0 - smoothstep(0.0, 0.04, edgeMetric)) * 0.35;
+    if (rim < 0.015) discard;
+    gl_FragColor = vec4(uAccentColor, rim);
     return;
   }
 
-  // Style 0: Forcefield (crisp thin hex-like lines + touch ripples ONLY near touches, transparent faces)
+  // Style 0: Forcefield (thin lines & touch ripples only)
   vec2 uvFace = abs(vNormal.x) > 0.5 ? vLocalPos.yz : (abs(vNormal.y) > 0.5 ? vLocalPos.xz : vLocalPos.xy);
   vec2 grid = abs(fract(uvFace * 6.0 - 0.5) - 0.5);
   float lineDist = min(grid.x, grid.y);
-  float thinGrid = 1.0 - smoothstep(0.01, 0.032, lineDist);
+  float thinGrid = 1.0 - smoothstep(0.01, 0.028, lineDist);
 
   float ripple = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -75,15 +57,35 @@ void main() {
   }
 
   float edgeLine = 1.0 - smoothstep(0.0, 0.008, edgeMetric);
-  // Grid is only visible near touch ripples or faintly near edges — center stays crystal clear!
-  float gridVisibility = clamp(ripple * 0.75 + (1.0 - smoothstep(0.0, 0.09, edgeMetric)) * 0.16, 0.0, 0.85);
-  float alpha = clamp(edgeLine * 0.42 + thinGrid * gridVisibility * 0.32 + ripple * 0.35, 0.0, 0.65);
-  if (alpha < 0.018) discard;
+  float gridVis = clamp(ripple * 0.8 + (1.0 - smoothstep(0.0, 0.08, edgeMetric)) * 0.15, 0.0, 0.85);
+  float alpha = clamp(edgeLine * 0.45 + thinGrid * gridVis * 0.35 + ripple * 0.35, 0.0, 0.65);
+  if (alpha < 0.02) discard;
 
   vec3 col = mix(uAccentColor * 0.85, vec3(0.85, 0.98, 1.0), clamp(ripple, 0.0, 1.0));
-  gl_FragColor = vec4(col * alpha, alpha);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
+
+function createCornerBracketsGeometry() {
+  const h = 0.5;
+  const len = 0.11;
+  const verts = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = sx * h;
+        const y = sy * h;
+        const z = sz * h;
+        verts.push(x, y, z, x - sx * len, y, z);
+        verts.push(x, y, z, x, y - sy * len, z);
+        verts.push(x, y, z, x, y, z - sz * len);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  return geo;
+}
 
 export class ParticleContainer {
   constructor(scene) {
@@ -94,7 +96,6 @@ export class ParticleContainer {
     this.size = CONTAINER_CONFIG.defaultSize;
     this.style = 2;
 
-    // Matrices & inertial tracking
     this.invMatrix = new THREE.Matrix4();
     this.invQuat = new THREE.Quaternion();
     this.prevPos = this.group.position.clone();
@@ -104,8 +105,7 @@ export class ParticleContainer {
     this.prevQuat = this.group.quaternion.clone();
     this.localAngVel = new THREE.Vector3();
 
-    // Grab / Two-hand scale state
-    this.grabbingHand = null; // 'left' | 'right' | 'both' | null
+    this.grabbingHand = null;
     this.grabOffset = new THREE.Vector3();
     this.grabRotOffset = new THREE.Quaternion();
     this.initialScaleDist = 0.4;
@@ -113,8 +113,20 @@ export class ParticleContainer {
     this.initialMidPoint = new THREE.Vector3();
     this.initialGroupPos = new THREE.Vector3();
 
-    // Box shell mesh (unit cube scaled by this.size)
-    // BackSide + FrontSide handled cleanly with premultiplied NormalBlending so faces NEVER blow out
+    // Clean LineSegments corner brackets (zero faces!)
+    const cornerGeo = createCornerBracketsGeometry();
+    this.cornerMat = new THREE.LineBasicMaterial({
+      color: 0x6ae2ff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    this.cornerLines = new THREE.LineSegments(cornerGeo, this.cornerMat);
+    this.cornerLines.scale.setScalar(this.size);
+    this.cornerLines.renderOrder = 1;
+    this.group.add(this.cornerLines);
+
+    // Optional Forcefield / Glow shell mesh (only visible in styles 0 & 3)
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
     this.boxMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -130,11 +142,11 @@ export class ParticleContainer {
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.NormalBlending,
-      premultipliedAlpha: true,
     });
     this.boxMesh = new THREE.Mesh(boxGeo, this.boxMat);
     this.boxMesh.scale.setScalar(this.size);
     this.boxMesh.renderOrder = 1;
+    this.boxMesh.visible = false;
     this.group.add(this.boxMesh);
 
     this._vA = new THREE.Vector3();
@@ -187,6 +199,9 @@ export class ParticleContainer {
     this.size = THREE.MathUtils.clamp(settings.containerSize, CONTAINER_CONFIG.minSize, CONTAINER_CONFIG.maxSize);
     this.style = settings.containerStyle;
 
+    this.cornerLines.visible = this.style === 2;
+    this.boxMesh.visible = this.style === 0 || this.style === 3;
+
     const left = hands.hands.left;
     const right = hands.hands.right;
 
@@ -235,10 +250,10 @@ export class ParticleContainer {
       this.grabbingHand = null;
     }
 
+    this.cornerLines.scale.setScalar(this.size);
     this.boxMesh.scale.setScalar(this.size);
     this._updateMatrices();
 
-    // Compute inertial acceleration & angular velocity for snowglobe shake
     const safeDt = Math.max(0.004, dt);
     this.vel.subVectors(this.group.position, this.prevPos).divideScalar(safeDt);
     this._vA.subVectors(this.vel, this.prevVel).divideScalar(safeDt);
@@ -264,7 +279,6 @@ export class ParticleContainer {
     this.prevVel.copy(this.vel);
     this.prevQuat.copy(this.group.quaternion);
 
-    // Update forcefield touch ripples from index tips
     const u = this.boxMat.uniforms;
     u.uTime.value = time;
     u.uStyle.value = this.style;

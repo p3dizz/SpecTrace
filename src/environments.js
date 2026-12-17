@@ -86,7 +86,7 @@ vec3 evalEnv(float mode, vec3 dir) {
     vec3 col = h >= 0.0 ? sky : ground;
     float mist = exp(-abs(h) * 10.0);
     col += vec3(0.24, 0.38, 0.48) * mist * 0.45;
-    float ray = pow(max(0.0, sin(atan(dir.z, dir.x) * 4.0 + uTime * 0.15)), 4.0) * exp(-abs(h - 0.25) * 4.0);
+    float ray = pow(max(0.0001, sin(atan(dir.z, dir.x) * 4.0 + uTime * 0.15)), 4.0) * exp(-abs(h - 0.25) * 4.0);
     col += vec3(0.18, 0.35, 0.45) * ray * 0.25;
     return col;
   }
@@ -104,7 +104,7 @@ void main() {
   vec3 colA = evalEnv(uModeA, dir);
   vec3 colB = evalEnv(uModeB, dir);
   vec3 col = mix(colA, colB, uMix);
-  gl_FragColor = vec4(col * uOpacity, uOpacity);
+  gl_FragColor = vec4(col, uOpacity);
 }
 `;
 
@@ -124,7 +124,6 @@ export class EnvironmentManager {
       side: THREE.BackSide,
       transparent: true,
       blending: THREE.NormalBlending,
-      premultipliedAlpha: true,
       depthWrite: false,
       depthTest: true,
     });
