@@ -62,6 +62,7 @@ export class HandTracker {
     this.anyTracked = false;
     this.hadTrackingOnce = false;
     this.trackingLostSeconds = 0;
+    this.noHandsEverSeconds = 0;
 
     // Packed GPU uniforms (zero allocations per frame)
     this.jointPosRadArray = new Array(TOTAL_JOINTS);
@@ -424,8 +425,11 @@ export class HandTracker {
     if (this.anyTracked) {
       this.hadTrackingOnce = true;
       this.trackingLostSeconds = 0;
+      this.noHandsEverSeconds = 0;
     } else if (this.hadTrackingOnce) {
       this.trackingLostSeconds += dt;
+    } else if (frame) {
+      this.noHandsEverSeconds += dt;
     }
 
     // Double-clap detection (when both hands tracked)
@@ -479,10 +483,11 @@ export class HandTracker {
     this.jointsMesh.instanceMatrix.needsUpdate = true;
 
     // Update lost-hands prompt visibility & gentle follow in front of camera
-    const showPrompt = this.hadTrackingOnce && !this.anyTracked && this.trackingLostSeconds > 0.35;
+    const lostDuration = this.hadTrackingOnce ? this.trackingLostSeconds : this.noHandsEverSeconds;
+    const showPrompt = Boolean(frame) && !this.anyTracked && lostDuration > (this.hadTrackingOnce ? 0.45 : 2.5);
     if (showPrompt && camera) {
       this.lostPrompt.visible = true;
-      this.lostPrompt.material.opacity = THREE.MathUtils.clamp((this.trackingLostSeconds - 0.35) * 2.5, 0, 0.95);
+      this.lostPrompt.material.opacity = THREE.MathUtils.clamp((lostDuration - 0.45) * 2.5, 0, 0.95);
       this._vA.set(0, 0, -1).applyQuaternion(camera.quaternion);
       this.lostPrompt.position.copy(camera.position).addScaledVector(this._vA, 0.85);
       this.lostPrompt.position.y -= 0.08;

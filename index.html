@@ -154,7 +154,7 @@
 
   <div id="overlay">
     <div class="card">
-      <h1>SPECTRACE</h1>
+      <h1>SPECTRACE <span style="font-size:0.85rem;color:#98a6c8;font-weight:500;">v1.2</span></h1>
       <p class="subtitle">
         Расслабляющая WebXR-песочница с тысячами живых частиц. Управление только руками (Hand Tracking).
       </p>
@@ -162,8 +162,18 @@
       <button id="btn-enter-vr" class="btn-primary">Войти в VR</button>
 
       <div class="row">
+        <label class="file-label" style="gap:6px;">
+          <span>Среда:</span>
+          <select id="env-select" style="background:#0e1528;color:#eef3ff;border:1px solid rgba(130,170,255,0.3);border-radius:6px;padding:4px 8px;font-size:0.85rem;">
+            <option value="0">Смешанная (MR)</option>
+            <option value="1">Астрал Космос</option>
+            <option value="2">Кибер-горизонт</option>
+            <option value="3">Зал Авроры</option>
+            <option value="4">Чёрная пустота</option>
+          </select>
+        </label>
         <label class="file-label" for="audio-file-input">
-          <span>Импортировать свою музыку (MP3 / WAV / OGG)</span>
+          <span>Своя музыка</span>
           <input id="audio-file-input" type="file" accept="audio/*" />
         </label>
       </div>

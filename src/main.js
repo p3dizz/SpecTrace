@@ -18,11 +18,19 @@ const canvas = document.getElementById('app-canvas');
 const overlay = document.getElementById('overlay');
 const btnEnterVr = document.getElementById('btn-enter-vr');
 const xrStatusEl = document.getElementById('xr-status');
+const envSelect = document.getElementById('env-select');
 const audioFileInput = document.getElementById('audio-file-input');
 const audioFileNameEl = document.getElementById('audio-file-name');
 const hud2d = document.getElementById('hud-2d');
 
 const settings = loadSettings();
+if (envSelect) {
+  envSelect.value = String(settings.environmentIndex);
+  envSelect.addEventListener('change', () => {
+    settings.environmentIndex = Number(envSelect.value) || 0;
+    saveSettings(settings);
+  });
+}
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -258,94 +266,110 @@ checkXrSupport();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) window.location.reload();
+    });
   });
 }
 
 let lastTime = performance.now();
 let hud2dAccum = 0;
 let prevContainerSize = settings.containerSize;
+let loopErrorShown = false;
 
 renderer.setAnimationLoop((time, frame) => {
-  const dt = Math.min(0.1, (time - lastTime) * 0.001);
-  lastTime = time;
-  const timeSec = time * 0.001;
+  try {
+    const dt = Math.min(0.1, (time - lastTime) * 0.001);
+    lastTime = time;
+    const timeSec = time * 0.001;
 
-  const xrFrame = frame || renderer.xr.getFrame();
-  const refSpace = renderer.xr.isPresenting ? renderer.xr.getReferenceSpace() : null;
-  const activeCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+    const xrFrame = frame || renderer.xr.getFrame();
+    const refSpace = renderer.xr.isPresenting ? renderer.xr.getReferenceSpace() : null;
+    const activeCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
 
-  // Recenter container on first active XR frame once headset local-floor pose is populated
-  if (renderer.xr.isPresenting && xrFrame && !didInitialXrRecenter) {
-    xrFrameWaitCount++;
-    if ((activeCam && activeCam.position.y > 0.2) || xrFrameWaitCount > 15) {
-      didInitialXrRecenter = true;
-      container.recenter(activeCam);
-      hands.onInputSourcesChange(currentSession);
+    // Recenter container on first active XR frame once headset local-floor pose is populated
+    if (renderer.xr.isPresenting && xrFrame && !didInitialXrRecenter) {
+      xrFrameWaitCount++;
+      if ((activeCam && activeCam.position.y > 0.2) || xrFrameWaitCount > 15) {
+        didInitialXrRecenter = true;
+        container.recenter(activeCam);
+        hands.onInputSourcesChange(currentSession);
+      }
     }
-  }
 
-  // Fallback sync if Quest hand tracking connects without firing inputsourceschange
-  if (currentSession && (!hands.hands.left.connected || !hands.hands.right.connected)) {
-    if (currentSession.inputSources && currentSession.inputSources.length > 0) {
-      hands.onInputSourcesChange(currentSession);
+    // Fallback sync if Quest hand tracking connects without firing inputsourceschange
+    if (currentSession && (!hands.hands.left.connected || !hands.hands.right.connected)) {
+      if (currentSession.inputSources && currentSession.inputSources.length > 0) {
+        hands.onInputSourcesChange(currentSession);
+      }
     }
-  }
 
-  hands.update(xrFrame, refSpace, dt, activeCam, settings);
-  const menuInteracting = menu.update(dt, hands, activeCam, settings, menuActions, timeSec);
+    hands.update(xrFrame, refSpace, dt, activeCam, settings);
+    const menuInteracting = menu.update(dt, hands, activeCam, settings, menuActions, timeSec);
 
-  // Swipe left/right cycles shapes (0 = free mode at start of list)
-  const swipeDir = hands.hands.right.swipeDir || hands.hands.left.swipeDir;
-  if (swipeDir !== 0 && settings.swipeShapesEnabled && !menuInteracting) {
-    settings.shapeIndex = (settings.shapeIndex + swipeDir + SHAPES.length) % SHAPES.length;
-    saveSettings(settings);
-    menu.dirty = true;
-    audio.playClick(settings, swipeDir > 0 ? 780 : 540);
-  }
-
-  // Two-fists closed in Shape mode -> return to Free mode
-  if (settings.shapeIndex > 0 && hands.hands.left.isFistClosed && hands.hands.right.isFistClosed) {
-    twoFistsHoldTimer += dt;
-    if (twoFistsHoldTimer >= 0.55) {
-      settings.shapeIndex = 0;
-      twoFistsHoldTimer = 0;
+    // Swipe left/right cycles shapes (0 = free mode at start of list)
+    const swipeDir = hands.hands.right.swipeDir || hands.hands.left.swipeDir;
+    if (swipeDir !== 0 && settings.swipeShapesEnabled && !menuInteracting) {
+      settings.shapeIndex = (settings.shapeIndex + swipeDir + SHAPES.length) % SHAPES.length;
       saveSettings(settings);
       menu.dirty = true;
-      audio.playClick(settings, 480);
+      audio.playClick(settings, swipeDir > 0 ? 780 : 540);
     }
-  } else {
-    twoFistsHoldTimer = 0;
+
+    // Two-fists closed in Shape mode -> return to Free mode
+    if (settings.shapeIndex > 0 && hands.hands.left.isFistClosed && hands.hands.right.isFistClosed) {
+      twoFistsHoldTimer += dt;
+      if (twoFistsHoldTimer >= 0.55) {
+        settings.shapeIndex = 0;
+        twoFistsHoldTimer = 0;
+        saveSettings(settings);
+        menu.dirty = true;
+        audio.playClick(settings, 480);
+      }
+    } else {
+      twoFistsHoldTimer = 0;
+    }
+
+    applyCurrentShape();
+    shapes.prewarmStep(settings.shapeContourOnly, settings.shapeIs3D);
+
+    const paletteState = palettes.update(dt, settings);
+    environments.update(dt, activeCam, settings, timeSec);
+    audio.update(dt, settings, hands);
+    container.update(dt, hands, settings, timeSec, menuInteracting);
+
+    if (Math.abs(settings.containerSize - prevContainerSize) > 0.005 && container.grabbingHand === null) {
+      prevContainerSize = settings.containerSize;
+      saveSettings(settings);
+    }
+
+    sim.step(dt, hands, container, settings, audioData, () => {
+      settings.shapeIndex = 0;
+      saveSettings(settings);
+      menu.dirty = true;
+    });
+    particlesRender.update(settings, activeCam, container, renderer, audioData, timeSec, paletteState);
+    onboarding.update(dt, activeCam, hands, menu.isOpen, timeSec);
+    demoMode.update(dt, hands, settings, performDemoReset);
+    perf.update(dt, activeCam, settings, handleAutoDowngrade);
+
+    hud2dAccum += dt;
+    if (hud2dAccum >= 0.25) {
+      hud2dAccum = 0;
+      hud2d.textContent = `v1.2 | FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
+    }
+
+    renderer.render(scene, camera);
+  } catch (err) {
+    if (!loopErrorShown) {
+      loopErrorShown = true;
+      xrStatusEl.textContent = `Ошибка рендера: ${err?.message || err}`;
+      xrStatusEl.classList.add('error');
+      overlay.classList.remove('hidden');
+    }
   }
-
-  applyCurrentShape();
-  shapes.prewarmStep(settings.shapeContourOnly, settings.shapeIs3D);
-
-  const paletteState = palettes.update(dt, settings);
-  environments.update(dt, activeCam, settings, timeSec);
-  audio.update(dt, settings, hands);
-  container.update(dt, hands, settings, timeSec, menuInteracting);
-
-  if (Math.abs(settings.containerSize - prevContainerSize) > 0.005 && container.grabbingHand === null) {
-    prevContainerSize = settings.containerSize;
-    saveSettings(settings);
-  }
-
-  sim.step(dt, hands, container, settings, audioData, () => {
-    settings.shapeIndex = 0;
-    saveSettings(settings);
-    menu.dirty = true;
-  });
-  particlesRender.update(settings, activeCam, container, renderer, audioData, timeSec, paletteState);
-  onboarding.update(dt, activeCam, hands, menu.isOpen, timeSec);
-  demoMode.update(dt, hands, settings, performDemoReset);
-  perf.update(dt, activeCam, settings, handleAutoDowngrade);
-
-  hud2dAccum += dt;
-  if (hud2dAccum >= 0.25) {
-    hud2dAccum = 0;
-    hud2d.textContent = `FPS: ${Math.round(perf.fps)} | ${perf.frameTimeMs.toFixed(1)} ms | Частиц: ${sim.activeCount}`;
-  }
-
-  renderer.render(scene, camera);
 });
