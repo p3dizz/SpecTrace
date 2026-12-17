@@ -663,13 +663,26 @@ export class WristMenu {
       });
 
       ctx.fillStyle = '#9db0d8';
-      ctx.fillText('Окружение (без перезапуска XR):', bodyX, bodyY + 284);
-      const envCols = ENVIRONMENTS.length;
-      const envW = Math.floor((bodyW - (envCols - 1) * 12) / envCols);
+      ctx.fillText('Окружение (без перезапуска XR):', bodyX, bodyY + 276);
+      const envCols = 3;
+      const envW = Math.floor((bodyW - (envCols - 1) * 14) / envCols);
+      const envH = 62;
       ENVIRONMENTS.forEach((env, i) => {
-        this._addButton(`env_${i}`, bodyX + i * (envW + 12), bodyY + 302, envW, 74, env.name, settings.environmentIndex === i, () => {
-          settings.environmentIndex = i;
-        }, { font: '600 17px system-ui, sans-serif' });
+        const col = i % envCols;
+        const row = Math.floor(i / envCols);
+        this._addButton(
+          `env_${i}`,
+          bodyX + col * (envW + 14),
+          bodyY + 294 + row * (envH + 12),
+          envW,
+          envH,
+          env.name,
+          settings.environmentIndex === i,
+          () => {
+            settings.environmentIndex = i;
+          },
+          { font: '600 19px system-ui, sans-serif' }
+        );
       });
     } else if (this.activeTab === 4) {
       // ЗВУК
