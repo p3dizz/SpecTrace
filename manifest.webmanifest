@@ -1,0 +1,38 @@
+{
+  "id": "/SpecTrace/",
+  "name": "Spectrace — WebXR Particle Sandbox",
+  "short_name": "Spectrace",
+  "description": "Расслабляющая WebXR-песочница из тысяч цветных частиц с управлением руками (Hand Tracking).",
+  "start_url": "/SpecTrace/",
+  "scope": "/SpecTrace/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#070913",
+  "theme_color": "#070913",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
